@@ -64,13 +64,13 @@ describe('parseTarget', () => {
 });
 
 describe('pickRequestHeaders', () => {
-  it('forwards Range and asks for an uncompressed body', () => {
+  it('forwards only Range (fetch adds accept-encoding itself)', () => {
     expect(
       pickRequestHeaders({ range: 'bytes=0-99', cookie: 'secret=1', 'user-agent': 'x' }),
-    ).toEqual({ range: 'bytes=0-99', 'accept-encoding': 'identity' });
+    ).toEqual({ range: 'bytes=0-99' });
   });
 
-  it('omits Range when absent', () => {
+  it('asks for an uncompressed body when there is no Range', () => {
     expect(pickRequestHeaders({})).toEqual({ 'accept-encoding': 'identity' });
   });
 });

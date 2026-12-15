@@ -69,11 +69,14 @@ export function parseTarget(raw: string | null): TargetResult {
   return { ok: true, url };
 }
 
-/** Headers sent upstream: only Range, and a request for an uncompressed body. */
+/**
+ * Headers sent upstream: only Range, plus a request for an uncompressed body.
+ * With Range, fetch() already adds `Accept-Encoding: identity` (Fetch spec),
+ * so we only add it ourselves when there is no Range.
+ */
 export function pickRequestHeaders(incoming: IncomingHttpHeaders): Record<string, string> {
-  const headers: Record<string, string> = { 'accept-encoding': 'identity' };
-  if (typeof incoming.range === 'string') headers.range = incoming.range;
-  return headers;
+  if (typeof incoming.range === 'string') return { range: incoming.range };
+  return { 'accept-encoding': 'identity' };
 }
 
 const FORWARDED_RESPONSE_HEADERS = [
