@@ -1,0 +1,23 @@
+# CLAUDE.md
+
+## Commands
+
+- npm run dev # Vite dev server (proxy mounted as middleware)
+- npm test # Vitest
+- npm run build # type-check + production build
+- npm run proxy # proxy alone
+- npm run lint # ESLint + Prettier check
+
+## Rules
+
+- Plan first. For each milestone, write a short plan (files, functions, tests) and wait for my OK before writing code.
+- Tests first. Write a failing test, then the code. Keep steps small; one commit per step with a clear message.
+- Files marked [MINE] in the plan: explain the approach and review my code, but do not write the core logic unless I ask.
+- No new dependencies without asking. Allowed: vite, vitest, typescript, @types/node, eslint, @eslint/js, typescript-eslint, prettier, @vitejs/plugin-legacy, playwright, mp4box.
+- TypeScript strict mode. No `any` without a comment saying why.
+- No UI framework. Plain DOM.
+- Never commit media files or feed contents. Test fixtures are small hand-written playlists, feeds and synthetic TS packets.
+- Repo docs (README, NOTES.md, commit messages) describe the app and its engineering only.
+- Code must stay transpilable for old engines: no top-level await in app code.
+- Server code runs in Node directly via type stripping: import local files with the `.ts` extension and use only erasable TypeScript syntax (no enums, namespaces or parameter properties).
+- When you get something wrong and I correct it, suggest a line to add to this file.
