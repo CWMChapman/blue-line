@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# Planning notes stay out of the repo
+podcast-player-plan.md
+
+# Never commit media. (Not *.ts: that is TypeScript. MPEG-TS test data
+# lives only as tiny synthetic byte arrays inside tests.)
+*.mp4
+*.m4v
+*.m4s
+*.m4a
+*.mp3
+*.aac
+*.mov
+*.webm
