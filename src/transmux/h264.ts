@@ -11,22 +11,35 @@ export function nalType(nal: Uint8Array): number {
   return (nal[0] ?? 0) & 0x1f;
 }
 
+export interface LocatedNal {
+  /** Offset of the NAL's first byte (after its start code) in the input. */
+  offset: number;
+  nal: Uint8Array;
+}
+
 /** Splits an Annex B byte stream on 00 00 01 / 00 00 00 01 start codes. */
-export function splitAnnexB(data: Uint8Array): Uint8Array[] {
-  const units: Uint8Array[] = [];
+export function findNalUnits(data: Uint8Array): LocatedNal[] {
+  const units: LocatedNal[] = [];
   let start = -1;
   let i = 0;
   while (i + 2 < data.length) {
     if (data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 1) {
-      if (start !== -1) units.push(trimTrailingZeros(data.subarray(start, i)));
+      if (start !== -1)
+        units.push({ offset: start, nal: trimTrailingZeros(data.subarray(start, i)) });
       i += 3;
       start = i;
     } else {
       i++;
     }
   }
-  if (start !== -1 && start < data.length) units.push(trimTrailingZeros(data.subarray(start)));
-  return units.filter((unit) => unit.length > 0);
+  if (start !== -1 && start < data.length) {
+    units.push({ offset: start, nal: trimTrailingZeros(data.subarray(start)) });
+  }
+  return units.filter((unit) => unit.nal.length > 0);
+}
+
+export function splitAnnexB(data: Uint8Array): Uint8Array[] {
+  return findNalUnits(data).map((unit) => unit.nal);
 }
 
 // The zero before a 4-byte start code belongs to the start code, not the NAL.

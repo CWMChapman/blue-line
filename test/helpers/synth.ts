@@ -136,7 +136,13 @@ function timestamp(prefix: number, ts: number): number[] {
   ];
 }
 
-export function pes(streamId: number, data: Uint8Array, pts?: number, dts?: number): Uint8Array {
+export function pes(
+  streamId: number,
+  data: Uint8Array,
+  pts?: number,
+  dts?: number,
+  bounded = false,
+): Uint8Array {
   const header: number[] = [];
   let flags = 0;
   if (pts !== undefined && dts !== undefined) {
@@ -146,7 +152,21 @@ export function pes(streamId: number, data: Uint8Array, pts?: number, dts?: numb
     flags = 0x80;
     header.push(...timestamp(2, pts));
   }
-  return new Uint8Array([0, 0, 1, streamId, 0, 0, 0x80, flags, header.length, ...header, ...data]);
+  // PES_packet_length counts the bytes after itself; 0 means unbounded.
+  const length = bounded ? 3 + header.length + data.length : 0;
+  return new Uint8Array([
+    0,
+    0,
+    1,
+    streamId,
+    length >> 8,
+    length & 0xff,
+    0x80,
+    flags,
+    header.length,
+    ...header,
+    ...data,
+  ]);
 }
 
 /** Splits a payload into 188-byte TS packets, padding the last with adaptation stuffing. */

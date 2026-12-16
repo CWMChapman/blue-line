@@ -16,13 +16,17 @@ export interface AacConfig {
 
 export interface AacFrames {
   config: AacConfig;
+  /** Raw AAC frames, without ADTS headers. */
   frames: Uint8Array[];
+  /** Offset of each frame's ADTS header in the input. */
+  offsets: number[];
 }
 
 /** Splits ADTS data into raw AAC frames, skipping junk between frames. */
 export function parseAdts(data: Uint8Array): AacFrames | null {
   let config: AacConfig | null = null;
   const frames: Uint8Array[] = [];
+  const offsets: number[] = [];
   let i = 0;
   while (i + 7 <= data.length) {
     if (data[i] !== 0xff || (data[i + 1]! & 0xf6) !== 0xf0) {
@@ -45,9 +49,10 @@ export function parseAdts(data: Uint8Array): AacFrames | null {
       };
     }
     frames.push(data.subarray(i + headerLength, i + frameLength));
+    offsets.push(i);
     i += frameLength;
   }
-  return config ? { config, frames } : null;
+  return config ? { config, frames, offsets } : null;
 }
 
 /** AudioSpecificConfig (ISO/IEC 14496-3 §1.6.2.1), two bytes for these streams. */

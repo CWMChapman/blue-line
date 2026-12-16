@@ -132,6 +132,89 @@ describe('Transmuxer', () => {
     expect(tracks[0]?.startTime).toBeCloseTo(3000 / 90_000);
   });
 
+  it('keeps NAL data that continues into the next PES, and start codes split across PES', () => {
+    // Frame 0's IDR slice is cut in two: its tail starts the second PES.
+    // Frame 1's start code is split: "00 00" ends PES 2, "01" begins PES 3.
+    const slice = concat([idrSlice(0), new Uint8Array(400).fill(0x77)]);
+    const frame0 = annexB([AUD, SPS, PPS, slice]);
+    const cut = frame0.length - 150;
+    const frame1 = annexB([AUD, pSlice(1)], false); // 00 00 01 09 ...
+    const packets = [
+      patPacket(),
+      pmtPacket([{ type: STREAM_TYPE_H264, pid: VIDEO_PID }]),
+      ...tsPackets(VIDEO_PID, pes(0xe0, frame0.subarray(0, cut), 900_000, 900_000)),
+      ...tsPackets(VIDEO_PID, pes(0xe0, concat([frame0.subarray(cut), frame1.subarray(0, 2)]))),
+      ...tsPackets(VIDEO_PID, pes(0xe0, frame1.subarray(2), 903_000, 903_000)),
+    ];
+    const { tracks } = new Transmuxer().push(concat(packets), 'ts');
+    const data = tracks[0]!.data;
+    // The whole slice is in mdat, and both frames survived.
+    expect(Buffer.from(data).includes(Buffer.from(slice))).toBe(true);
+    expect(tracks[0]!.endTime - tracks[0]!.startTime).toBeCloseTo(6000 / 90_000);
+  });
+
+  it('gives slices before the AUD in a PES to the previous frame', () => {
+    // As in Apple's bipbop streams: PES 2 starts with frame 0's last slice,
+    // then frame 1's AUD. PES 2's timestamps belong to frame 1.
+    const tail = concat([pSlice(9), new Uint8Array(50).fill(0x33)]);
+    const packets = [
+      patPacket(),
+      pmtPacket([{ type: STREAM_TYPE_H264, pid: VIDEO_PID }]),
+      ...tsPackets(VIDEO_PID, pes(0xe0, annexB([AUD, SPS, PPS, idrSlice(5)]), 900_000, 900_000)),
+      ...tsPackets(VIDEO_PID, pes(0xe0, annexB([tail, AUD, pSlice(1)]), 903_000, 903_000)),
+      ...tsPackets(VIDEO_PID, pes(0xe0, annexB([AUD, pSlice(2)]), 906_000, 906_000)),
+    ];
+    const video = new Transmuxer().push(concat(packets), 'ts').tracks[0]!;
+    const mdat = Buffer.from(video.data);
+    // Frame 0 = IDR slice + tail; the tail comes right after the IDR slice.
+    const idr = Buffer.from(idrSlice(5));
+    const at = mdat.indexOf(idr, mdat.indexOf('mdat'));
+    expect(at).toBeGreaterThan(0);
+    expect(mdat.readUInt32BE(at + idr.length)).toBe(tail.length);
+    expect(video.startTime).toBeCloseTo(10);
+    expect(video.endTime).toBeCloseTo(909_000 / 90_000);
+  });
+
+  it('finishes an audio PES that runs into the next segment', () => {
+    // One audio PES of four 107-byte ADTS frames (three TS packets), cut after the first packet.
+    const frames = [1, 2, 3, 4].map((n) => adtsFrame(new Array<number>(100).fill(n)));
+    const packets = tsPackets(AUDIO_PID, pes(0xc0, concat(frames), 900_000, undefined, true));
+    const header = [patPacket(), pmtPacket([{ type: STREAM_TYPE_AAC, pid: AUDIO_PID }])];
+    // Split the PES payload across segments at a packet boundary.
+    const all = concat(packets);
+    const cut = 188;
+    const first = concat([...header, all.subarray(0, cut)]);
+    const second = concat([...header, all.subarray(cut)]);
+    // Make the continuation packet not start a unit.
+    second[2 * 188 + 1]! &= ~0x40;
+
+    const tx = new Transmuxer();
+    expect(tx.push(first, 'ts').tracks).toEqual([]); // held back, incomplete
+    const audio = tx.push(second, 'ts').tracks[0]!;
+    expect(audio.startTime).toBeCloseTo(10);
+    expect(audio.endTime).toBeCloseTo(10 + (4 * 1024) / 44100);
+  });
+
+  it('keeps ADTS frames that cross a PES boundary', () => {
+    // Three frames; the second is split between two PES packets, as in
+    // Apple's bipbop streams. Only PES 1 and 2 are timestamped.
+    const audio = concat([
+      adtsFrame([1, 1, 1, 1]),
+      adtsFrame([2, 2, 2, 2]),
+      adtsFrame([3, 3, 3, 3]),
+    ]);
+    const cut = 11 + 5; // inside the second frame
+    const packets = [
+      patPacket(),
+      pmtPacket([{ type: STREAM_TYPE_AAC, pid: AUDIO_PID }]),
+      ...tsPackets(AUDIO_PID, pes(0xc0, audio.subarray(0, cut), 900_000)),
+      ...tsPackets(AUDIO_PID, pes(0xc0, audio.subarray(cut), 900_000 + 2 * 2090)),
+    ];
+    const track = new Transmuxer().push(concat(packets), 'ts').tracks[0]!;
+    expect(track.startTime).toBeCloseTo(10);
+    expect(track.endTime).toBeCloseTo(10 + (3 * 1024) / 44100);
+  });
+
   it('uses parameter sets from an earlier segment when a segment has none', () => {
     const tx = new Transmuxer();
     tx.push(segment(GOP, null), 'ts');

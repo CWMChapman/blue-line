@@ -23,11 +23,18 @@ export interface Pes {
   pts?: number;
   dts?: number;
   data: Uint8Array;
+  /**
+   * False when the PES declared a length and the segment ended before all of
+   * it arrived: the rest is at the start of the next segment.
+   */
+  complete: boolean;
 }
 
 export interface DemuxedTs {
   video: Pes[];
   audio: Pes[];
+  /** Audio payload before the segment's first audio PES: the end of one from the previous segment. */
+  audioContinuation: Uint8Array;
   /** Codecs present that we cannot play, for the debug overlay. */
   unsupported: string[];
 }
@@ -49,7 +56,11 @@ function parsePes(data: Uint8Array): Pes | null {
   if (data.length < 9 || data[0] !== 0 || data[1] !== 0 || data[2] !== 1) return null;
   const flags = data[7]!;
   const headerLength = data[8]!;
-  const pes: Pes = { data: data.subarray(9 + headerLength) };
+  const declared = (data[4]! << 8) | data[5]!; // PES_packet_length; 0 = unbounded (video)
+  const pes: Pes = {
+    data: data.subarray(9 + headerLength),
+    complete: declared === 0 || data.length >= 6 + declared,
+  };
   if (flags & 0x80) pes.pts = readTimestamp(data, 9);
   if ((flags & 0xc0) === 0xc0) pes.dts = readTimestamp(data, 14);
   return pes;
@@ -77,7 +88,13 @@ export function demuxTs(data: Uint8Array): DemuxedTs {
   let audioPid = -1;
   const unsupported = new Set<string>();
   const chunks = new Map<number, Uint8Array[]>();
-  const result: DemuxedTs = { video: [], audio: [], unsupported: [] };
+  const result: DemuxedTs = {
+    video: [],
+    audio: [],
+    audioContinuation: new Uint8Array(0),
+    unsupported: [],
+  };
+  const audioHead: Uint8Array[] = [];
 
   const flush = (pid: number) => {
     const parts = chunks.get(pid);
@@ -132,13 +149,24 @@ export function demuxTs(data: Uint8Array): DemuxedTs {
       if (unitStart) flush(pid);
       let parts = chunks.get(pid);
       if (!parts) chunks.set(pid, (parts = []));
-      // Only collect once a PES has started; drop a partial PES at the segment start.
       if (unitStart || parts.length > 0) parts.push(payload);
+      // Before the first PES starts: the tail of one from the previous segment.
+      else if (pid === audioPid) audioHead.push(payload);
     }
   }
   if (videoPid !== -1) flush(videoPid);
   if (audioPid !== -1) flush(audioPid);
 
   result.unsupported = [...unsupported];
+  if (audioHead.length) {
+    const length = audioHead.reduce((n, p) => n + p.length, 0);
+    const joined = new Uint8Array(length);
+    let offset = 0;
+    for (const p of audioHead) {
+      joined.set(p, offset);
+      offset += p.length;
+    }
+    result.audioContinuation = joined;
+  }
   return result;
 }

@@ -10,20 +10,20 @@ import {
   readPackedAudioHeader,
   type AacConfig,
 } from './aac.ts';
-import { bytesEqual } from './bits.ts';
+import { bytesEqual, concatBytes } from './bits.ts';
 import {
   NAL_AUD,
   NAL_IDR,
   NAL_PPS,
   NAL_SPS,
   avcDecoderConfig,
+  findNalUnits,
   nalType,
   parseSps,
-  splitAnnexB,
   toLengthPrefixed,
 } from './h264.ts';
 import { initSegment, mediaSegment, type Sample, type TrackInfo } from './mp4.ts';
-import { DemuxError, demuxTs, type Pes } from './ts-demux.ts';
+import { demuxTs, type Pes } from './ts-demux.ts';
 
 export type SegmentFormat = 'ts' | 'aac';
 
@@ -61,17 +61,20 @@ export class Transmuxer {
   private pps: Uint8Array | null = null;
   private emittedVideoConfig: Uint8Array | null = null;
   private emittedAudioConfig: Uint8Array | null = null;
+  /** An audio PES cut off by the end of the previous segment, waiting for its rest. */
+  private heldAudio: Pes | null = null;
 
   /** After a seek or rendition switch: drop frames until the next keyframe. */
   resetForDiscontinuity(): void {
     this.needKeyframe = true;
+    this.heldAudio = null;
   }
 
   /** When the SourceBuffers are recreated: emit init segments again. */
   forceInit(): void {
     this.emittedVideoConfig = null;
     this.emittedAudioConfig = null;
-    this.needKeyframe = true;
+    this.resetForDiscontinuity();
   }
 
   push(data: Uint8Array, format: SegmentFormat): TransmuxResult {
@@ -86,15 +89,10 @@ export class Transmuxer {
     const demuxed = demuxTs(data);
     const video = this.videoFragment(demuxed.video);
     if (video) tracks.push(video);
-    const audio = this.audioFromPes(demuxed.audio);
+    const audio = this.audioFromPes(this.stitchAudio(demuxed.audio, demuxed.audioContinuation));
     if (audio) tracks.push(audio);
-    if (
-      tracks.length === 0 &&
-      demuxed.unsupported.length === 0 &&
-      demuxed.video.length + demuxed.audio.length > 0
-    ) {
-      throw new DemuxError('Segment had no playable samples.');
-    }
+    // No tracks can be legitimate: audio held for the next segment, or video
+    // waiting for a keyframe after a seek.
     return { tracks, unsupported: demuxed.unsupported };
   }
 
@@ -116,29 +114,54 @@ export class Transmuxer {
     }
     const frames: Frame[] = [];
 
+    // PES packets do not have to line up with frames. A PES can begin with
+    // the tail of the previous frame (even a whole slice), and a start code can
+    // straddle two PES packets. So: treat the video as one byte stream, split
+    // it into access units at AUD NAL units, and give each access unit the
+    // timestamps of the PES in which it starts (H.222.0 §2.4.3.7). Streams
+    // without AUDs get one access unit per timestamped PES.
+    const stream = concatBytes(pesList.map((pes) => pes.data));
+    const pesStarts: number[] = [];
+    let total = 0;
     for (const pes of pesList) {
-      const nals: Uint8Array[] = [];
-      let keyframe = false;
-      for (const nal of splitAnnexB(pes.data)) {
-        const type = nalType(nal);
-        if (type === NAL_SPS) this.sps = nal;
-        else if (type === NAL_PPS) this.pps = nal;
-        else if (type !== NAL_AUD) {
-          nals.push(nal);
-          if (type === NAL_IDR) keyframe = true;
-        }
-      }
-      if (nals.length === 0) continue;
+      pesStarts.push(total);
+      total += pes.data.length;
+    }
+    const units = findNalUnits(stream);
+    const delimited = units.some(({ nal }) => nalType(nal) === NAL_AUD);
 
-      const previous = frames[frames.length - 1];
-      if (pes.pts === undefined) {
-        // No timestamp: the rest of the previous access unit.
-        if (previous) previous.nals.push(...nals);
-        continue;
+    let pesIndex = -1;
+    let current: Frame | null = null;
+    for (const { offset, nal } of units) {
+      // Which PES does this NAL start in? Did that PES just begin?
+      let enteredPes = false;
+      while (pesIndex + 1 < pesStarts.length && pesStarts[pesIndex + 1]! <= offset) {
+        pesIndex++;
+        enteredPes = true;
       }
-      const pts = this.unwrap(pes.pts);
-      const dts = pes.dts !== undefined ? this.unwrap(pes.dts) : pts;
-      frames.push({ nals, pts, dts, keyframe });
+      const pes = pesList[pesIndex];
+      const type = nalType(nal);
+      const startsFrame = delimited ? type === NAL_AUD : enteredPes && pes?.pts !== undefined;
+
+      if (startsFrame && pes?.pts !== undefined) {
+        const pts = this.unwrap(pes.pts);
+        const dts = pes.dts !== undefined ? this.unwrap(pes.dts) : pts;
+        current = { nals: [], pts, dts, keyframe: false };
+        frames.push(current);
+      }
+      if (type === NAL_SPS) this.sps = nal;
+      else if (type === NAL_PPS) this.pps = nal;
+      else if (type !== NAL_AUD && current) {
+        // NALs before the segment's first frame start belong to a frame
+        // from the previous segment, already sent; they are dropped.
+        current.nals.push(nal);
+        if (type === NAL_IDR) current.keyframe = true;
+      }
+    }
+    // (An AUD in a PES without a timestamp cannot be timed, so its NALs stay
+    // with the previous frame.) Drop frames that ended up with no slices.
+    for (let i = frames.length - 1; i >= 0; i--) {
+      if (frames[i]!.nals.length === 0) frames.splice(i, 1);
     }
 
     if (this.needKeyframe) {
@@ -193,24 +216,61 @@ export class Transmuxer {
     };
   }
 
-  private audioFromPes(pesList: Pes[]): TrackFragment | null {
-    let config: AacConfig | null = null;
-    const frames: Uint8Array[] = [];
-    let firstPts: number | null = null;
-
-    for (const pes of pesList) {
-      const parsed = parseAdts(pes.data);
-      if (!parsed) continue;
-      config ??= parsed.config;
-      if (firstPts === null && pes.pts !== undefined) {
-        // Frames before the first timestamp would be mistimed; there rarely are any.
-        firstPts = this.unwrap(pes.pts);
-        frames.length = 0;
-      }
-      frames.push(...parsed.frames);
+  /**
+   * Audio PES packets often hold several frames and can run past the end of a
+   * segment. Hold back an incomplete last PES and finish it with the next
+   * segment's leading bytes, so no frames are lost at segment boundaries.
+   */
+  private stitchAudio(pesList: Pes[], continuation: Uint8Array): Pes[] {
+    const list = [...pesList];
+    if (this.heldAudio) {
+      const held = this.heldAudio;
+      this.heldAudio = null;
+      list.unshift({ ...held, data: concatBytes([held.data, continuation]), complete: true });
     }
-    if (!config || firstPts === null || frames.length === 0) return null;
-    return this.audioFragment(config, frames, firstPts);
+    const last = list[list.length - 1];
+    if (last && !last.complete) {
+      this.heldAudio = last;
+      list.pop();
+    }
+    return list;
+  }
+
+  /**
+   * ADTS frames, like H.264 NAL units, can cross PES boundaries: a PES may
+   * begin with the tail of the previous PES's last frame. So parse the
+   * concatenated payloads, and time the frames from the first PES timestamp
+   * that marks the start of a frame.
+   */
+  private audioFromPes(pesList: Pes[]): TrackFragment | null {
+    const stream = concatBytes(pesList.map((pes) => pes.data));
+    const parsed = parseAdts(stream);
+    if (!parsed || parsed.frames.length === 0) return null;
+
+    const pesStarts: number[] = [];
+    let total = 0;
+    for (const pes of pesList) {
+      pesStarts.push(total);
+      total += pes.data.length;
+    }
+    const frameTicks = (SAMPLES_PER_AAC_FRAME * TS_CLOCK) / parsed.config.sampleRate;
+
+    let pesIndex = -1;
+    for (let k = 0; k < parsed.offsets.length; k++) {
+      const offset = parsed.offsets[k]!;
+      let entered = false;
+      while (pesIndex + 1 < pesStarts.length && pesStarts[pesIndex + 1]! <= offset) {
+        pesIndex++;
+        entered = true;
+      }
+      const pts = pesList[pesIndex]?.pts;
+      if (entered && pts !== undefined) {
+        // The first frame starting in a timestamped PES anchors the timeline.
+        const firstPts = this.unwrap(pts) - k * frameTicks;
+        return this.audioFragment(parsed.config, parsed.frames, firstPts);
+      }
+    }
+    return null;
   }
 
   private audioFromAdts(data: Uint8Array, pts: number): TrackFragment | null {
