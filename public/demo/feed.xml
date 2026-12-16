@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>Blue Line demo</title>
+    <link>https://developer.apple.com/streaming/examples/</link>
+    <description>Apple's public HLS test streams, wrapped in a podcast feed. Each one exercises a different path through the Blue Line player.</description>
+    <itunes:image href="art.svg"/>
+    <item>
+      <title>fMP4 segments, separate audio (passthrough)</title>
+      <guid isPermaLink="false">demo-fmp4</guid>
+      <pubDate>Tue, 15 Dec 2026 12:00:00 GMT</pubDate>
+      <itunes:duration>10:00</itunes:duration>
+      <description>Apple's advanced example in fragmented MP4 with byte-range segments. Eight H.264 renditions from 480x270 to 1080p, plus an AAC audio rendition. Segments go straight into MSE.</description>
+      <enclosure url="https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8" type="application/vnd.apple.mpegurl" length="0"/>
+    </item>
+    <item>
+      <title>MPEG-TS video with packed AAC audio (transmuxed)</title>
+      <guid isPermaLink="false">demo-ts-packed</guid>
+      <pubDate>Mon, 14 Dec 2026 12:00:00 GMT</pubDate>
+      <itunes:duration>10:00</itunes:duration>
+      <description>The same content as MPEG-TS video segments and ID3-timestamped ADTS audio segments. Both are converted to fMP4 in the browser before MSE sees them.</description>
+      <enclosure url="https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8" type="application/vnd.apple.mpegurl" length="0"/>
+    </item>
+    <item>
+      <title>BipBop: muxed MPEG-TS (transmuxed)</title>
+      <guid isPermaLink="false">demo-bipbop-16x9</guid>
+      <pubDate>Sun, 13 Dec 2026 12:00:00 GMT</pubDate>
+      <itunes:duration>30:00</itunes:duration>
+      <description>An older Apple stream with audio and video in the same TS segments. Its frames and audio packets cross PES boundaries, which the transmuxer has to stitch back together.</description>
+      <enclosure url="https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8" type="application/vnd.apple.mpegurl" length="0"/>
+    </item>
+  </channel>
+</rss>

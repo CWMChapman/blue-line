@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0a1424"/>
+  <text x="64" y="262" fill="#e9eef6" font-family="system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="92" font-weight="700" letter-spacing="-2">Blue Line</text>
+  <rect x="64" y="300" width="230" height="12" rx="6" fill="#2f7bff"/>
+</svg>
