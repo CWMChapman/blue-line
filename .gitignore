@@ -16,3 +16,7 @@ podcast-player-plan.md
 *.aac
 *.mov
 *.webm
+
+# Playwright
+test-results/
+playwright-report/

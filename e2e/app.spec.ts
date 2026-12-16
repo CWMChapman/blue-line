@@ -1,0 +1,71 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function openDemo(page: Page, query = '') {
+  await page.goto(`/${query}`);
+  await page.keyboard.press('ArrowDown'); // from the address field to the demo card
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.episode')).toHaveCount(3);
+}
+
+async function playbackTime(page: Page): Promise<number> {
+  return page.evaluate(() => document.querySelector('video')?.currentTime ?? 0);
+}
+
+test('opens the demo feed with the keyboard and plays fMP4 through MSE', async ({ page }) => {
+  await openDemo(page);
+  await expect(page.locator('.episode').first()).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect.poll(() => playbackTime(page), { timeout: 30_000 }).toBeGreaterThan(3);
+  await page.keyboard.press('i');
+  await expect(page.locator('.stats')).toContainText('MSE (Blue Line player)');
+  await expect(page.locator('.stats')).toContainText('fMP4 (passthrough)');
+});
+
+test('plays MPEG-TS with packed audio through the transmuxer, and seeks', async ({ page }) => {
+  await openDemo(page);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => playbackTime(page), { timeout: 30_000 }).toBeGreaterThan(2);
+
+  await page.keyboard.press('ArrowRight'); // +30 s
+  await expect.poll(() => playbackTime(page), { timeout: 30_000 }).toBeGreaterThan(33);
+  await page.keyboard.press('i');
+  await expect(page.locator('.stats')).toContainText('TS → fMP4 (transmuxed)');
+  await expect(page.locator('.player-error')).toBeHidden();
+});
+
+test('plays muxed MPEG-TS (frames split across PES packets)', async ({ page }) => {
+  await openDemo(page);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  // Past the first segment boundary (about 10 s) without a stall.
+  await expect.poll(() => playbackTime(page), { timeout: 45_000 }).toBeGreaterThan(12);
+  await expect(page.locator('.player-error')).toBeHidden();
+});
+
+test('Back leaves the player and restores focus to the episode', async ({ page }) => {
+  await openDemo(page);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.player')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.player')).toHaveCount(0);
+  await expect(page.locator('.episode').nth(1)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.home')).toBeVisible();
+});
+
+test('speaks Danish with ?lang=da', async ({ page }) => {
+  await openDemo(page, '?lang=da');
+  await expect(page.locator('.show-count')).toHaveText('3 afsnit');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'da');
+});
+
+test('reports a feed that cannot be read', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.type('not a url');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.status.error')).toBeVisible();
+});
