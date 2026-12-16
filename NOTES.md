@@ -115,3 +115,16 @@ The heap is flat, nothing leaks, and the buffer stays a window of about 20 s beh
 - README with architecture, the playback paths, commands, keys and limits.
 - Playwright end-to-end tests in installed Chrome (Playwright's Chromium lacks H.264/AAC).
 - Not done here: publishing the repo, hosting the static demo, and the screen recording.
+
+## Player unit tests (branch `player-tests`)
+
+**Built**
+
+- `test/helpers/fake-mse.ts`: a fake `MediaSource` and `SourceBuffer` that work out buffered ranges from the fMP4 they are given (`tfdt` start, `trun` duration, `timestampOffset`), a fake video element whose clock only moves when the test moves it, and a fake network that serves synthetic HLS ladders and delays each response by size ÷ bandwidth. Runs on Vitest fake timers, so a minute of playback takes milliseconds.
+- `test/player/hls-player.test.ts` (21 tests): startup, timestamp offset, buffer target, separate audio, eviction, end of stream, gap jumping, seeking inside and outside the buffer, ABR up and down, continuity across a switch, retries, giving up, quota handling, decode errors, teardown.
+- `test/player/buffer-queue.test.ts` (6 tests): ordering, decode errors, cancellation, drain, quota.
+
+**Found while testing**
+
+- After `endOfStream()`, every eviction `remove()` reopens the MediaSource (as the MSE spec says), and the next tick calls `endOfStream()` again. Harmless, but it means `ended` toggles while the last 30 s play. A fix would stop evicting once the stream has ended, or only re-end when something new was appended.
+- Two behaviours worth a fix, not yet changed: a quality switch that is waiting for its playlist can overlap a seek, so two loads can briefly run for the main stream; and a gap jump is a seek, so it aborts the in-flight segment download and fetches it again.
