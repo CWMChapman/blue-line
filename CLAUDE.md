@@ -14,7 +14,7 @@
 - Plan first. For each milestone, write a short plan (files, functions, tests) and wait for my OK before writing code.
 - Tests first. Write a failing test, then the code. Keep steps small; one commit per step with a clear message.
 - Files marked [MINE] in the plan: explain the approach and review my code, but do not write the core logic unless I ask.
-- No new dependencies without asking. Allowed: vite, vitest, typescript, @types/node, jsdom, @types/jsdom, eslint, @eslint/js, typescript-eslint, prettier, @vitejs/plugin-legacy, playwright, @playwright/test, mp4box.
+- No new dependencies without asking. Allowed: vite, vitest, typescript, @types/node, jsdom, @types/jsdom, eslint, @eslint/js, typescript-eslint, prettier, @vitejs/plugin-legacy, terser (its minifier), playwright, @playwright/test, mp4box.
 - TypeScript strict mode. No `any` without a comment saying why.
 - No UI framework. Plain DOM.
 - Never commit media files or feed contents. Test fixtures are small hand-written playlists, feeds and synthetic TS packets.

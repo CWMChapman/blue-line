@@ -1,3 +1,4 @@
+import './legacy-shims.ts';
 import './styles.css';
 import { Net } from './net/net.ts';
 import { App } from './ui/app.ts';
