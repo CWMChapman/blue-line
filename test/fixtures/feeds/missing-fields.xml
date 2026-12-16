@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <enclosure url="https://cdn.example.com/a.mp3"/>
+    </item>
+    <item>
+      <title>No enclosure</title>
+    </item>
+    <item>
+      <title>Bad values</title>
+      <pubDate>sometime</pubDate>
+      <enclosure url="relative/b.pdf" type="application/pdf" length="abc"/>
+    </item>
+  </channel>
+</rss>

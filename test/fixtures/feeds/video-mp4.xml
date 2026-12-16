@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>MP4 Show</title>
+    <image><url>https://example.com/channel.jpg</url></image>
+    <item>
+      <title>MP4 episode</title>
+      <enclosure url="https://cdn.example.com/ep.mp4" type="video/mp4" length="5000000"/>
+    </item>
+  </channel>
+</rss>

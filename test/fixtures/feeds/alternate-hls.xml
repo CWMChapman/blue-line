@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <title>Example Video Show</title>
+    <item>
+      <title>Video Episode</title>
+      <guid>vid-1</guid>
+      <enclosure url="https://cdn.example.com/vid1.mp3" type="audio/mpeg" length="100"/>
+      <podcast:alternateEnclosure type="application/x-mpegURL" length="0" bitrate="3402364" height="1080" title="HD Video Stream" rel="alternate">
+        <podcast:source uri="https://cdn.example.com/vid1/master.m3u8"/>
+      </podcast:alternateEnclosure>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title><![CDATA[Fish & Chips <Weekly>]]></title>
+    <item>
+      <title>Tom &amp; Jerry&#39;s &quot;Show&quot;</title>
+      <description><![CDATA[<p>Hello <b>world</b> &amp; friends.</p><script>alert(1)</script><img src=x onerror="alert(2)">]]></description>
+      <enclosure url="https://cdn.example.com/a.mp3?x=1&amp;y=2" type="audio/mpeg"/>
+    </item>
+  </channel>
+</rss>

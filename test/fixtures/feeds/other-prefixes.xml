@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:it="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:pi="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <title>Odd Prefixes</title>
+    <it:image href="https://example.com/art.png"/>
+    <item>
+      <title>Only alternate</title>
+      <it:duration>5:00</it:duration>
+      <pi:alternateEnclosure type="video/mp4" height="720" bitrate="2000000">
+        <pi:source uri="media/ep.mp4"/>
+      </pi:alternateEnclosure>
+    </item>
+  </channel>
+</rss>
