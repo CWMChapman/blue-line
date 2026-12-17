@@ -194,6 +194,21 @@ describe('proxy handler', () => {
     expect(res.status).toBe(405);
   });
 
+  it('sends no CORS headers when cors is off', async () => {
+    await close(proxy);
+    await startProxy({ validate: testValidator, cors: false });
+    const ok = await fetch(viaProxy('/file'));
+    expect(ok.status).toBe(200);
+    expect(await ok.text()).toBe(BODY.toString());
+    const refused = await fetch(viaProxy('/redirect-private'));
+    expect(refused.status).toBe(403);
+    const preflight = await fetch(viaProxy('/file'), { method: 'OPTIONS' });
+    for (const res of [ok, refused, preflight]) {
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    }
+    expect(preflight.headers.get('access-control-allow-headers')).toBeNull();
+  });
+
   it('answers a CORS preflight allowing Range', async () => {
     const res = await fetch(viaProxy('/file'), { method: 'OPTIONS' });
     expect(res.status).toBe(204);
