@@ -79,6 +79,8 @@ npm run proxy      # proxy alone on HOST:PORT (default 127.0.0.1:8787)
 npm run lint       # ESLint and Prettier
 ```
 
+GitHub Actions runs lint, the unit tests and the build on every pull request (`.github/workflows/ci.yml`). The end-to-end tests need installed Chrome and stream over the network, so they are run locally.
+
 End-to-end tests use installed Google Chrome, because Playwright's bundled Chromium has no H.264/AAC decoders.
 
 ## Keys
