@@ -13,7 +13,11 @@ for (const [net, prefix] of [
   ['127.0.0.0', 8],
   ['169.254.0.0', 16],
   ['172.16.0.0', 12],
+  ['192.0.0.0', 24], // IETF protocol assignments
   ['192.168.0.0', 16],
+  ['198.18.0.0', 15], // benchmarking
+  ['224.0.0.0', 4], // multicast
+  ['240.0.0.0', 4], // reserved, and broadcast
 ] as const) {
   blocked.addSubnet(net, prefix, 'ipv4');
 }
@@ -21,6 +25,11 @@ blocked.addAddress('::', 'ipv6');
 blocked.addAddress('::1', 'ipv6');
 blocked.addSubnet('fc00::', 7, 'ipv6'); // unique local
 blocked.addSubnet('fe80::', 10, 'ipv6'); // link-local
+blocked.addSubnet('fec0::', 10, 'ipv6'); // site-local (deprecated)
+blocked.addSubnet('ff00::', 8, 'ipv6'); // multicast
+// These carry an IPv4 address inside them, which could be a private one.
+blocked.addSubnet('64:ff9b::', 96, 'ipv6'); // NAT64
+blocked.addSubnet('2002::', 16, 'ipv6'); // 6to4
 
 /** `::ffff:7f00:1` (how URL normalises `::ffff:127.0.0.1`) → `127.0.0.1`. */
 function unmapIPv4(ipv6: string): string | null {
@@ -32,7 +41,8 @@ function unmapIPv4(ipv6: string): string | null {
 }
 
 function isBlockedHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
+  // `localhost.` is the same host as `localhost`: a trailing dot only marks the name as absolute.
+  const host = hostname.toLowerCase().replace(/\.+$/, '');
   if (host === 'localhost' || host.endsWith('.localhost')) return true;
 
   const bare = host.startsWith('[') ? host.slice(1, -1) : host;
@@ -86,8 +96,8 @@ const FORWARDED_RESPONSE_HEADERS = [
   'accept-ranges',
 ] as const;
 
-/** Headers sent back to the browser: the ones a media player needs, plus CORS. */
-export function pickResponseHeaders(upstream: Headers): Record<string, string> {
+/** Headers sent back to the browser: the ones a media player needs, plus CORS unless it is off. */
+export function pickResponseHeaders(upstream: Headers, cors = true): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const name of FORWARDED_RESPONSE_HEADERS) {
     const value = upstream.get(name);
@@ -98,7 +108,9 @@ export function pickResponseHeaders(upstream: Headers): Record<string, string> {
   const encoding = upstream.get('content-encoding');
   if (encoding && encoding !== 'identity') delete headers['content-length'];
 
-  headers['access-control-allow-origin'] = '*';
-  headers['access-control-expose-headers'] = 'Content-Length, Content-Range, Accept-Ranges';
+  if (cors) {
+    headers['access-control-allow-origin'] = '*';
+    headers['access-control-expose-headers'] = 'Content-Length, Content-Range, Accept-Ranges';
+  }
   return headers;
 }

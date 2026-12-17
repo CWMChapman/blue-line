@@ -11,13 +11,22 @@ export default defineConfig({
       // Serves /proxy?url=... from the dev server, so dev needs one process.
       name: 'blue-line-proxy',
       configureServer(server) {
-        const handleProxy = createProxyHandler();
+        // The app calls /proxy from the same origin, so no CORS headers: other
+        // sites open in the browser must not be able to read through the proxy.
+        const handleProxy = createProxyHandler({ cors: false });
         server.middlewares.use('/proxy', (req, res) => {
           void handleProxy(req, res);
         });
       },
     },
   ],
+  server: {
+    // Listen on the LAN too, so other machines at home can open the dev server.
+    host: true,
+    // Vite refuses unknown hostnames (DNS-rebinding protection); allow the
+    // Bonjour names of machines on the LAN (name.local).
+    allowedHosts: ['.local'],
+  },
   test: {
     include: ['test/**/*.test.ts'],
   },

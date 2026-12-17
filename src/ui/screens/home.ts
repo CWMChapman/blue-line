@@ -1,4 +1,6 @@
+import demoFeedXml from '../../demo-feed.xml?raw';
 import { loadFeed } from '../../feed/load.ts';
+import { parseFeed } from '../../feed/parse.ts';
 import type { Feed } from '../../feed/types.ts';
 import type { Context, Screen } from '../app.ts';
 import { artwork, el } from '../dom.ts';
@@ -10,9 +12,18 @@ import { EpisodesScreen } from './episodes.ts';
 export const DEMO_FEED_PATH = 'demo/feed.xml';
 const CARD_COLUMNS = 3;
 
-/** The demo feed's absolute URL, wherever the app is hosted. */
+/** The demo feed's address, wherever the app is hosted. Its artwork is next to it. */
 export function demoFeedUrl(): string {
   return new URL(`${import.meta.env.BASE_URL}${DEMO_FEED_PATH}`, location.href).href;
+}
+
+/**
+ * The demo feed is part of the bundle, so it opens without a request. A
+ * packaged TV app is loaded from the file system, where there is no http
+ * address to fetch it from.
+ */
+export function loadDemoFeed(): Feed {
+  return parseFeed(demoFeedXml, demoFeedUrl());
 }
 
 export class HomeScreen implements Screen {
@@ -169,7 +180,10 @@ export class HomeScreen implements Screen {
     this.status.textContent = this.ctx.t.loading;
     this.status.classList.remove('error');
     try {
-      const feed: Feed = await loadFeed(url, this.ctx.net, controller.signal);
+      const feed: Feed =
+        url === demoFeedUrl()
+          ? loadDemoFeed()
+          : await loadFeed(url, this.ctx.net, controller.signal);
       this.status.textContent = '';
       if (feed.url !== demoFeedUrl()) {
         saveRecent({ url: feed.url, title: feed.title, artworkUrl: feed.artworkUrl });
