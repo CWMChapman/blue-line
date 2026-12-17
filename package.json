@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:tv": "tsc --noEmit && vite build --base ./ --outDir dist-tv --emptyOutDir",
+    "tv": "sh scripts/tv-deploy.sh",
     "preview": "vite preview",
     "proxy": "node server/main.ts",
     "test": "vitest run",
