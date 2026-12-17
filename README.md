@@ -130,6 +130,7 @@ src/hls/           playlist parser
 src/transmux/      TS demuxer, H.264, AAC, fMP4 writer and reader
 src/player/        MSE player, SourceBuffer queue, buffer maths, ABR
 src/ui/            screens, focus, keys, formatting, strings
-public/demo/       the demo feed
+src/demo-feed.xml  the demo feed, built into the bundle
+public/demo/       the demo feed's artwork
 test/  e2e/        unit and end-to-end tests
 ```
