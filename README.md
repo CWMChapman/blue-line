@@ -75,11 +75,29 @@ npm test           # unit tests (Vitest)
 npm run test:e2e   # end-to-end in installed Chrome; streams Apple's test streams
 npm run build      # type-check, then modern and legacy bundles in dist/
 npm run preview    # serve dist/
+npm run build:tv   # the same build with relative paths, in dist-tv/
+npm run tv         # build, sign and install on a Samsung TV (see below)
 npm run proxy      # proxy alone on PORT (default 8787)
 npm run lint       # ESLint and Prettier
 ```
 
 End-to-end tests use installed Google Chrome, because Playwright's bundled Chromium has no H.264/AAC decoders.
+
+## Run on a Samsung TV
+
+Blue Line installs as a Tizen web app on Samsung TVs from 2021 (Tizen 6.0) on.
+
+1. Install Tizen Studio with the TV Extensions and the Samsung Certificate Extension.
+2. Turn on Developer Mode on the TV (Apps, then 1 2 3 4 5 on the remote) with this computer's IP address, and restart the TV.
+3. Connect to it: `sdb connect <TV IP>`, then `sdb devices` shows its serial.
+4. In Certificate Manager, make a Samsung TV certificate profile whose distributor certificate includes the TV's DUID.
+5. Build, sign, install and launch:
+
+```sh
+TIZEN_PROFILE=<profile> TV_TARGET=<serial> TIZEN_STUDIO=<Tizen Studio folder> npm run tv
+```
+
+`npm run build:tv` builds into `dist-tv/` with relative asset paths, which a packaged app needs. `tizen/config.xml` asks for Tizen 6.0 or later: a TV refuses an app that requires a newer version than it runs. The deploy script renames the package to `BlueLine.wgt`, because the TV fails to install a file whose name contains a space.
 
 ## Keys
 
