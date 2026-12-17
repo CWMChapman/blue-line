@@ -9,7 +9,7 @@ npm install
 npm run dev          # http://localhost:5173, with the feed/media proxy at /proxy
 ```
 
-Open the **Blue Line demo** card to try three of Apple's public HLS test streams, each taking a different path through the player. Or paste a feed, for example `https://feeds.transistor.fm/appstories`, which publishes HLS video in `<podcast:alternateEnclosure>`. Press **I** during playback for the stats panel.
+Open the **Blue Line demo** card to try three of Apple's public HLS test streams, each taking a different path through the player. The cards after it are MacStories video podcasts (AppStories, MacStories Unwind, NPC), which publish HLS video in `<podcast:alternateEnclosure>`, so no feed address has to be typed with a remote. Or enter any other feed. Press **I** during playback for the stats panel.
 
 ## What it does
 

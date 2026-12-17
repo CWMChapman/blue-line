@@ -4,6 +4,7 @@ import { parseFeed } from '../../feed/parse.ts';
 import type { Feed } from '../../feed/types.ts';
 import type { Context, Screen } from '../app.ts';
 import { artwork, el } from '../dom.ts';
+import { FEATURED_FEEDS, isFeatured } from '../featured.ts';
 import { FocusList } from '../focus-list.ts';
 import type { Action } from '../keys.ts';
 import { loadRecent, saveRecent } from '../recent.ts';
@@ -153,9 +154,12 @@ export class HomeScreen implements Screen {
     };
 
     const demoUrl = demoFeedUrl();
-    const recent = loadRecent().filter((item) => item.url !== demoUrl);
+    const recent = loadRecent().filter((item) => item.url !== demoUrl && !isFeatured(item.url));
     const cards = [
       card(t.demoTitle, t.demoDescription, `${import.meta.env.BASE_URL}demo/art.svg`, demoUrl),
+      ...FEATURED_FEEDS.map((feed) =>
+        card(feed.title, `${feed.publisher} · ${t.kindHls}`, feed.artworkUrl, feed.url),
+      ),
       ...recent.map((item) => card(item.title || item.url, item.url, item.artworkUrl, item.url)),
     ];
     this.cards.replaceChildren(
@@ -185,7 +189,7 @@ export class HomeScreen implements Screen {
           ? loadDemoFeed()
           : await loadFeed(url, this.ctx.net, controller.signal);
       this.status.textContent = '';
-      if (feed.url !== demoFeedUrl()) {
+      if (feed.url !== demoFeedUrl() && !isFeatured(feed.url)) {
         saveRecent({ url: feed.url, title: feed.title, artworkUrl: feed.artworkUrl });
       }
       this.ctx.app.push(new EpisodesScreen(this.ctx, feed));
