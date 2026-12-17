@@ -96,8 +96,8 @@ const FORWARDED_RESPONSE_HEADERS = [
   'accept-ranges',
 ] as const;
 
-/** Headers sent back to the browser: the ones a media player needs, plus CORS. */
-export function pickResponseHeaders(upstream: Headers): Record<string, string> {
+/** Headers sent back to the browser: the ones a media player needs, plus CORS unless it is off. */
+export function pickResponseHeaders(upstream: Headers, cors = true): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const name of FORWARDED_RESPONSE_HEADERS) {
     const value = upstream.get(name);
@@ -108,7 +108,9 @@ export function pickResponseHeaders(upstream: Headers): Record<string, string> {
   const encoding = upstream.get('content-encoding');
   if (encoding && encoding !== 'identity') delete headers['content-length'];
 
-  headers['access-control-allow-origin'] = '*';
-  headers['access-control-expose-headers'] = 'Content-Length, Content-Range, Accept-Ranges';
+  if (cors) {
+    headers['access-control-allow-origin'] = '*';
+    headers['access-control-expose-headers'] = 'Content-Length, Content-Range, Accept-Ranges';
+  }
   return headers;
 }

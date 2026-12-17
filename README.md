@@ -65,7 +65,7 @@ PES packets do not have to line up with frames, and real streams take advantage 
 
 Many podcast hosts don't allow cross-origin reads. `GET /proxy?url=<http(s) URL>` fetches the URL and streams it back, passing `Range` through, forwarding only media headers, and storing nothing. It refuses local and private addresses, including through redirects. The app tries each host directly first and only uses the proxy for hosts that refuse.
 
-The proxy runs inside the dev server, or standalone with `npm run proxy`. Standalone, it listens on this machine only (`127.0.0.1`) unless `HOST` says otherwise. A static production build has no proxy unless `VITE_PROXY_BASE` points at one. The demo feed and its streams need none.
+The proxy runs inside the dev server, or standalone with `npm run proxy`. Standalone, it listens on this machine only (`127.0.0.1`) unless `HOST` says otherwise, and sends CORS headers so an app on another origin can use it; inside the dev server it is same-origin and sends none. A static production build has no proxy unless `VITE_PROXY_BASE` points at one. The demo feed and its streams need none.
 
 ## Commands
 

@@ -114,6 +114,11 @@ describe('pickResponseHeaders', () => {
     });
   });
 
+  it('leaves the CORS headers out when asked', () => {
+    const upstream = new Headers({ 'content-type': 'video/mp2t' });
+    expect(pickResponseHeaders(upstream, false)).toEqual({ 'content-type': 'video/mp2t' });
+  });
+
   it('drops Content-Length when the body was compressed upstream', () => {
     // fetch() decompresses the body, so the upstream length no longer matches.
     const upstream = new Headers({
