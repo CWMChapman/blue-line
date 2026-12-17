@@ -30,8 +30,10 @@ test('plays MPEG-TS with packed audio through the transmuxer, and seeks', async 
 
   await page.keyboard.press('ArrowRight'); // +30 s
   await expect.poll(() => playbackTime(page), { timeout: 30_000 }).toBeGreaterThan(33);
-  await page.keyboard.press('i');
+  await page.keyboard.press('ArrowUp'); // stats, for remotes without an Info key
   await expect(page.locator('.stats')).toContainText('TS → fMP4 (transmuxed)');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('.stats')).toBeHidden();
   await expect(page.locator('.player-error')).toBeHidden();
 });
 

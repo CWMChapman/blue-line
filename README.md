@@ -89,7 +89,9 @@ End-to-end tests use installed Google Chrome, because Playwright's bundled Chrom
 | Enter             | OK                            | Open, play/pause                            |
 | Escape, Backspace | Back (Tizen 10009, webOS 461) | Back                                        |
 | Space             | Play/Pause                    | Play/pause                                  |
-| I                 | Info                          | Stats panel                                 |
+| I, Up (player)    | Info, color keys, ▲           | Stats panel                                 |
+
+On a Samsung TV, keys other than the D-pad, OK and Back reach the app only once it registers them (`src/ui/tizen.ts`), so the app registers the media, Info and color keys at startup.
 
 ## Testing
 

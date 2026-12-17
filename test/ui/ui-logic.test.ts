@@ -18,6 +18,10 @@ describe('keyToAction', () => {
     [{ key: 'ArrowUp' }, 'up'], // no keyCode
     [{ key: 'MediaPlayPause' }, 'playPause'],
     [{ keyCode: 73, key: 'i' }, 'info'],
+    [{ keyCode: 457 }, 'info'], // Info
+    [{ keyCode: 403 }, 'info'], // Tizen red (remotes without Info reach it on screen)
+    [{ keyCode: 406 }, 'info'], // Tizen blue
+    [{ keyCode: 10252 }, 'playPause'], // Tizen MediaPlayPause
   ] as const)('%j is %s', (event, action) => {
     expect(keyToAction(event, false)).toBe(action);
   });
