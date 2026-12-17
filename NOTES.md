@@ -7,7 +7,7 @@ What was built in each milestone, what was hard, and what I learned.
 **Built**
 
 - Vite + TypeScript (strict) + Vitest + ESLint + Prettier. Server code runs in Node directly via type stripping, so there is no build step or extra runner for the proxy.
-- `GET /proxy?url=...`: one handler (`server/proxy.ts`), mounted both in the Vite dev server and in a standalone `node:http` server (`npm run proxy`).
+- `GET /proxy?url=...`: one handler (`server/proxy.ts`), mounted both in the Vite dev server and in a standalone `node:http` server (`npm run proxy`), which listens on loopback unless `HOST` is set.
   - Passes GET, HEAD and `Range` through and streams the body back, forwarding only `Content-Type`, `Content-Length`, `Content-Range` and `Accept-Ranges`, plus CORS headers.
   - Sends nothing else upstream: no cookies or credentials from the browser.
   - Timeout on time-to-headers only (a long media body is fine); 504 on timeout, 502 on network errors, upstream statuses passed through.
