@@ -35,7 +35,13 @@ const BY_KEY_CODE: Record<number, Action> = {
   412: 'rewind', // MediaRewind
   417: 'fastForward', // MediaFastForward
   73: 'info', // I
-  457: 'info', // webOS / HbbTV Info
+  457: 'info', // Info (Tizen, webOS, HbbTV)
+  // Many remotes have no Info key. The color keys are on every Samsung remote,
+  // on its on-screen number pad if not as buttons.
+  403: 'info', // ColorF0Red
+  404: 'info', // ColorF1Green
+  405: 'info', // ColorF2Yellow
+  406: 'info', // ColorF3Blue
 };
 
 const BY_KEY: Record<string, Action> = {

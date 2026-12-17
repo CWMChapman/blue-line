@@ -9,7 +9,7 @@ npm install
 npm run dev          # http://localhost:5173, with the feed/media proxy at /proxy
 ```
 
-Open the **Blue Line demo** card to try three of Apple's public HLS test streams, each taking a different path through the player. Or paste a feed, for example `https://feeds.transistor.fm/appstories`, which publishes HLS video in `<podcast:alternateEnclosure>`. Press **I** during playback for the stats panel.
+Open the **Blue Line demo** card to try three of Apple's public HLS test streams, each taking a different path through the player. The cards after it are MacStories video podcasts (AppStories, MacStories Unwind, NPC), which publish HLS video in `<podcast:alternateEnclosure>`, so no feed address has to be typed with a remote. Or enter any other feed. Press **I** during playback for the stats panel.
 
 ## What it does
 
@@ -65,7 +65,7 @@ PES packets do not have to line up with frames, and real streams take advantage 
 
 Many podcast hosts don't allow cross-origin reads. `GET /proxy?url=<http(s) URL>` fetches the URL and streams it back, passing `Range` through, forwarding only media headers, and storing nothing. It refuses local and private addresses, including through redirects. The app tries each host directly first and only uses the proxy for hosts that refuse.
 
-The proxy runs inside the dev server, or standalone with `npm run proxy`. A static production build has no proxy unless `VITE_PROXY_BASE` points at one. The demo feed and its streams need none.
+The proxy runs inside the dev server, or standalone with `npm run proxy`. Standalone, it listens on this machine only (`127.0.0.1`) unless `HOST` says otherwise, and sends CORS headers so an app on another origin can use it; inside the dev server it is same-origin and sends none. A static production build has no proxy unless `VITE_PROXY_BASE` points at one. The demo feed and its streams need none.
 
 ## Commands
 
@@ -75,11 +75,31 @@ npm test           # unit tests (Vitest)
 npm run test:e2e   # end-to-end in installed Chrome; streams Apple's test streams
 npm run build      # type-check, then modern and legacy bundles in dist/
 npm run preview    # serve dist/
-npm run proxy      # proxy alone on PORT (default 8787)
+npm run build:tv   # the same build with relative paths, in dist-tv/
+npm run tv         # build, sign and install on a Samsung TV (see below)
+npm run proxy      # proxy alone on HOST:PORT (default 127.0.0.1:8787)
 npm run lint       # ESLint and Prettier
 ```
 
+GitHub Actions runs lint, the unit tests and the build on every pull request (`.github/workflows/ci.yml`). The end-to-end tests need installed Chrome and stream over the network, so they are run locally.
+
 End-to-end tests use installed Google Chrome, because Playwright's bundled Chromium has no H.264/AAC decoders.
+
+## Run on a Samsung TV
+
+Blue Line installs as a Tizen web app on Samsung TVs from 2021 (Tizen 6.0) on.
+
+1. Install Tizen Studio with the TV Extensions and the Samsung Certificate Extension.
+2. Turn on Developer Mode on the TV (Apps, then 1 2 3 4 5 on the remote) with this computer's IP address, and restart the TV.
+3. Connect to it: `sdb connect <TV IP>`, then `sdb devices` shows its serial.
+4. In Certificate Manager, make a Samsung TV certificate profile whose distributor certificate includes the TV's DUID.
+5. Build, sign, install and launch:
+
+```sh
+TIZEN_PROFILE=<profile> TV_TARGET=<serial> TIZEN_STUDIO=<Tizen Studio folder> npm run tv
+```
+
+`npm run build:tv` builds into `dist-tv/` with relative asset paths, which a packaged app needs. `tizen/config.xml` asks for Tizen 6.0 or later: a TV refuses an app that requires a newer version than it runs. The deploy script renames the package to `BlueLine.wgt`, because the TV fails to install a file whose name contains a space.
 
 ## Keys
 
@@ -89,7 +109,9 @@ End-to-end tests use installed Google Chrome, because Playwright's bundled Chrom
 | Enter             | OK                            | Open, play/pause                            |
 | Escape, Backspace | Back (Tizen 10009, webOS 461) | Back                                        |
 | Space             | Play/Pause                    | Play/pause                                  |
-| I                 | Info                          | Stats panel                                 |
+| I, Up (player)    | Info, color keys, ▲           | Stats panel                                 |
+
+On a Samsung TV, keys other than the D-pad, OK and Back reach the app only once it registers them (`src/ui/tizen.ts`), so the app registers the media, Info and color keys at startup.
 
 ## Testing
 
@@ -112,6 +134,7 @@ src/hls/           playlist parser
 src/transmux/      TS demuxer, H.264, AAC, fMP4 writer and reader
 src/player/        MSE player, SourceBuffer queue, buffer maths, ABR
 src/ui/            screens, focus, keys, formatting, strings
-public/demo/       the demo feed
+src/demo-feed.xml  the demo feed, built into the bundle
+public/demo/       the demo feed's artwork
 test/  e2e/        unit and end-to-end tests
 ```
