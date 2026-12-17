@@ -116,7 +116,7 @@ The heap is flat, nothing leaks, and the buffer stays a window of about 20 s beh
 - Playwright end-to-end tests in installed Chrome (Playwright's Chromium lacks H.264/AAC).
 - Not done here: publishing the repo, hosting the static demo, and the screen recording.
 
-## Player unit tests (branch `player-tests`)
+## Player unit tests
 
 **Built**
 
