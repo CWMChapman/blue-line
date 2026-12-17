@@ -69,3 +69,26 @@ test('reports a feed that cannot be read', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.locator('.status.error')).toBeVisible();
 });
+
+test('the focus ring of an episode fits inside the scrolling list', async ({ page }) => {
+  await openDemo(page);
+  await expect(page.locator('.episode').first()).toBeFocused();
+  // The list clips what overflows it, and the focused row grows a little.
+  const room = await page.evaluate(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300)); // let the focus transition end
+    const list = document.querySelector('.episode-list')?.getBoundingClientRect();
+    const row = document.activeElement?.getBoundingClientRect();
+    if (!list || !row) return null;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const ring = 0.35 * rem; // the outer edge of the focus box-shadow
+    return {
+      left: row.left - list.left - ring,
+      right: list.right - row.right - ring,
+      top: row.top - list.top - ring,
+    };
+  });
+  expect(room).not.toBeNull();
+  expect(room?.left).toBeGreaterThanOrEqual(0);
+  expect(room?.right).toBeGreaterThanOrEqual(0);
+  expect(room?.top).toBeGreaterThanOrEqual(0);
+});
