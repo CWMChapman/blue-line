@@ -47,10 +47,15 @@ describe('BufferQueue', () => {
     const init = queue.append(initSegment(VIDEO_TRACK));
     const bad = queue.append(fragment(0));
     const good = queue.append(fragment(1));
+    // Expectations are attached before the timers run: a promise that rejects
+    // with nothing waiting on it yet counts as an unhandled rejection.
+    const outcome = Promise.all([
+      expect(init).resolves.toBeUndefined(),
+      expect(bad).rejects.toThrow('could not decode'),
+      expect(good).resolves.toBeUndefined(),
+    ]);
     await vi.runAllTimersAsync();
-    await expect(init).resolves.toBeUndefined();
-    await expect(bad).rejects.toThrow('could not decode');
-    await expect(good).resolves.toBeUndefined();
+    await outcome;
   });
 
   it('cancels queued operations, but not the one already running', async () => {
@@ -58,9 +63,12 @@ describe('BufferQueue', () => {
     const running = queue.append(initSegment(VIDEO_TRACK));
     const queued = queue.append(fragment(0));
     queue.clearPending();
+    const outcome = Promise.all([
+      expect(running).resolves.toBeUndefined(),
+      expect(queued).rejects.toMatchObject({ name: 'AbortError' }),
+    ]);
     await vi.runAllTimersAsync();
-    await expect(running).resolves.toBeUndefined();
-    await expect(queued).rejects.toMatchObject({ name: 'AbortError' });
+    await outcome;
     expect(buffer.log).toEqual(['init']);
   });
 
