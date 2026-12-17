@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function openDemo(page: Page, query = '') {
   await page.goto(`/${query}`);
-  await page.keyboard.press('ArrowDown'); // from the address field to the demo card
+  await expect(page.locator('.card').first()).toBeFocused(); // the demo card
   await page.keyboard.press('Enter');
   await expect(page.locator('.episode')).toHaveCount(3);
 }
@@ -65,6 +65,8 @@ test('speaks Danish with ?lang=da', async ({ page }) => {
 
 test('reports a feed that cannot be read', async ({ page }) => {
   await page.goto('/');
+  await page.keyboard.press('ArrowUp'); // from the demo card to the address field
+  await page.keyboard.press('Enter'); // start editing, as OK does on a remote
   await page.keyboard.type('not a url');
   await page.keyboard.press('Enter');
   await expect(page.locator('.status.error')).toBeVisible();
