@@ -136,10 +136,10 @@ export class PlayerScreen implements Screen {
         this.seekBy(SEEK_FORWARD);
         return true;
       case 'info':
+      case 'up': // a D-pad key, for remotes without Info
         this.statsPanel.hidden = !this.statsPanel.hidden;
         this.renderStats();
         return true;
-      case 'up':
       case 'down':
         return true;
       case 'back':

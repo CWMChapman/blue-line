@@ -1,4 +1,5 @@
 dist
+dist-tv
 node_modules
 package-lock.json
 podcast-player-plan.md

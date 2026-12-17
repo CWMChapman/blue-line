@@ -1,4 +1,6 @@
+import demoFeedXml from '../../demo-feed.xml?raw';
 import { loadFeed } from '../../feed/load.ts';
+import { parseFeed } from '../../feed/parse.ts';
 import type { Feed } from '../../feed/types.ts';
 import type { Context, Screen } from '../app.ts';
 import { artwork, el } from '../dom.ts';
@@ -11,9 +13,18 @@ import { EpisodesScreen } from './episodes.ts';
 export const DEMO_FEED_PATH = 'demo/feed.xml';
 const CARD_COLUMNS = 3;
 
-/** The demo feed's absolute URL, wherever the app is hosted. */
+/** The demo feed's address, wherever the app is hosted. Its artwork is next to it. */
 export function demoFeedUrl(): string {
   return new URL(`${import.meta.env.BASE_URL}${DEMO_FEED_PATH}`, location.href).href;
+}
+
+/**
+ * The demo feed is part of the bundle, so it opens without a request. A
+ * packaged TV app is loaded from the file system, where there is no http
+ * address to fetch it from.
+ */
+export function loadDemoFeed(): Feed {
+  return parseFeed(demoFeedXml, demoFeedUrl());
 }
 
 export class HomeScreen implements Screen {
@@ -26,7 +37,8 @@ export class HomeScreen implements Screen {
   /** Two focus zones: the form (input, button) and a grid of feed cards. */
   private readonly form = new FocusList(2);
   private readonly grid = new FocusList(CARD_COLUMNS);
-  private zone: FocusList = this.form;
+  /** Starts on the cards, so opening the app does not open a TV's keyboard. */
+  private zone: FocusList = this.grid;
   private loading: AbortController | null = null;
 
   constructor(ctx: Context) {
@@ -42,7 +54,19 @@ export class HomeScreen implements Screen {
         autocomplete: 'off',
         spellcheck: 'false',
         placeholder: t.feedPlaceholder,
+        'aria-describedby': 'feed-url-hint',
       },
+    });
+    // A TV opens its on-screen keyboard for any focused text field, so the field
+    // stays read-only while focus merely passes over it. OK starts editing; a
+    // mouse or a typed character does the same on a computer.
+    this.input.readOnly = true;
+    this.input.addEventListener('blur', () => (this.input.readOnly = true));
+    this.input.addEventListener('mousedown', () => (this.input.readOnly = false));
+    this.input.addEventListener('keydown', (event) => {
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        this.input.readOnly = false;
+      }
     });
     this.button = el('button', { class: 'button', text: t.open, attrs: { type: 'submit' } });
     this.status = el('p', { class: 'status', attrs: { role: 'status' } });
@@ -51,6 +75,8 @@ export class HomeScreen implements Screen {
     const form = el('form', { class: 'feed-form', attrs: { novalidate: '' } }, [
       el('label', { class: 'label', text: t.feedLabel, attrs: { for: 'feed-url' } }),
       el('div', { class: 'feed-row' }, [this.input, this.button]),
+      // A read-only field is announced as such, so say how to edit it.
+      el('p', { class: 'visually-hidden', text: t.feedEditHint, attrs: { id: 'feed-url-hint' } }),
       this.status,
     ]);
     form.addEventListener('submit', (event) => {
@@ -82,7 +108,8 @@ export class HomeScreen implements Screen {
     }
     if (action === 'ok') {
       const current = this.zone.current();
-      if (this.zone === this.form) void this.open(this.input.value);
+      if (current === this.input && this.input.readOnly) this.startEditing();
+      else if (this.zone === this.form) void this.open(this.input.value);
       else current?.click();
       return true;
     }
@@ -97,6 +124,14 @@ export class HomeScreen implements Screen {
       return true;
     }
     return false;
+  }
+
+  private startEditing(): void {
+    // Focus again after dropping read-only, so the TV treats it as a new text field
+    // focus and shows its keyboard.
+    this.input.blur();
+    this.input.readOnly = false;
+    this.input.focus({ preventScroll: true });
   }
 
   private enter(zone: FocusList, index: number): void {
@@ -143,12 +178,16 @@ export class HomeScreen implements Screen {
 
   async open(url: string): Promise<void> {
     if (!url.trim() || this.loading) return;
+    this.input.readOnly = true; // closes a TV's keyboard, and keeps it closed on return
     const controller = new AbortController();
     this.loading = controller;
     this.status.textContent = this.ctx.t.loading;
     this.status.classList.remove('error');
     try {
-      const feed: Feed = await loadFeed(url, this.ctx.net, controller.signal);
+      const feed: Feed =
+        url === demoFeedUrl()
+          ? loadDemoFeed()
+          : await loadFeed(url, this.ctx.net, controller.signal);
       this.status.textContent = '';
       if (feed.url !== demoFeedUrl() && !isFeatured(feed.url)) {
         saveRecent({ url: feed.url, title: feed.title, artworkUrl: feed.artworkUrl });
