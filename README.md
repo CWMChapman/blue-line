@@ -1,6 +1,6 @@
 # Blue Line
 
-An HLS video player for TVs, written for the web without a player library. It runs in a browser and installs as an app on Samsung TVs from 2021 on, and it plays Apple's HLS test streams and video podcasts.
+An HLS video player for TVs, written for the web without a player library. It runs in a browser and as an installed app on a 2021 Samsung TV, and it plays Apple's HLS test streams and video podcasts.
 
 Paste a podcast feed, move through episodes with the arrow keys, Enter and Back (or a TV remote), and play them. Video episodes published as HLS play through a player written from scratch on Media Source Extensions: playlist parsing, segment loading, buffer management, adaptive bitrate, and an MPEG-TS → fragmented MP4 transmuxer. No hls.js, Shaka or dash.js.
 
