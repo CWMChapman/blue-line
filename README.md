@@ -11,10 +11,6 @@ npm run dev          # http://localhost:5173, with the feed/media proxy at /prox
 
 Open the **Blue Line demo** card to try three of Apple's public HLS test streams, each taking a different path through the player. The cards after it are MacStories video podcasts (AppStories, MacStories Unwind, NPC), which publish HLS video in `<podcast:alternateEnclosure>`, so no feed address has to be typed with a remote. Or enter any other feed. Press **I** during playback for the stats panel.
 
-## How it's built
-
-I set up the project and its rules, then had Claude Code write the first version of the player in one go, so I could see the whole thing working early. Since then every change has gone through a pull request that I review and merge, with CI running lint, unit tests and the build, and I test it on a 2021 Samsung TV. Subtitle support is next.
-
 ## What it does
 
 - **Feeds**: RSS 2.0 with the iTunes and Podcasting 2.0 namespaces. Each episode gets its best source: HLS (from `<enclosure>` or `<podcast:alternateEnclosure>`), then MP4 video, then audio.
@@ -116,6 +112,10 @@ TIZEN_PROFILE=<profile> TV_TARGET=<serial> TIZEN_STUDIO=<Tizen Studio folder> np
 | I, Up (player)    | Info, color keys, ▲           | Stats panel                                 |
 
 On a Samsung TV, keys other than the D-pad, OK and Back reach the app only once it registers them (`src/ui/tizen.ts`), so the app registers the media, Info and color keys at startup.
+
+## How it's built
+
+I set up the project and its rules, then had Claude Code write the first version of the app in one go, so I could see the whole thing working early. Since then every change has gone through a pull request that I review and merge, with CI running lint, unit tests and the build, and I test the app on a 2021 Samsung TV.
 
 ## Testing
 
