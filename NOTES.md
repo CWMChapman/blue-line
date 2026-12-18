@@ -22,7 +22,7 @@ What was built in each milestone, what was hard, and what I learned.
 
 **Known limits**
 
-- A DNS name that resolves to a private address is not caught (that would need resolving the name and pinning the connection to the checked IP). Acceptable for a local development tool; another reason not to host the proxy publicly.
+- A DNS name that resolves to a private address is not caught (that would need resolving the name and pinning the connection to the checked IP). Fixed later; see "Proxy: DNS names" below.
 
 ## M1: feeds
 
@@ -128,3 +128,18 @@ The heap is flat, nothing leaks, and the buffer stays a window of about 20 s beh
 
 - After `endOfStream()`, every eviction `remove()` reopens the MediaSource (as the MSE spec says), and the next tick calls `endOfStream()` again. Harmless, but it means `ended` toggles while the last 30 s play. A fix would stop evicting once the stream has ended, or only re-end when something new was appended.
 - Two behaviours worth a fix, not yet changed: a quality switch that is waiting for its playlist can overlap a seek, so two loads can briefly run for the main stream; and a gap jump is a seek, so it aborts the in-flight segment download and fetches it again.
+
+## Proxy: DNS names
+
+**Built**
+
+- The dev server listens on loopback only; `npm run dev:lan` opts in to the LAN. Before, `npm run dev` always listened on the LAN, so any machine on the network could use the proxy.
+- The proxy sends requests with `http.request` and a `lookup` of its own (`createCheckedLookup` in `server/proxy-core.ts`) instead of `fetch()`. It resolves every name, refuses it with 403 if any address is local or private, and hands the socket only the addresses it checked. A name that resolves to `127.0.0.1` or a LAN address no longer gets through, on the first request or after a redirect.
+
+**Tricky bits**
+
+- Checking the name with `dns.lookup` and then calling `fetch()` would resolve it twice: with a short TTL, a name can answer with a public address for the check and a private one for the connection (DNS rebinding). Node's `fetch()` takes no `lookup`, and pinning it would need undici's `Agent`, a new dependency. `http.request` takes a `lookup`, and the socket connects to what it returns.
+- Node tries IPv4 and IPv6 in turn (`autoSelectFamily`), and then calls `lookup` with `all: true` and expects an array, so the lookup answers in both forms.
+- `dns.lookup` reports IPv4-mapped addresses dotted (`::ffff:127.0.0.1`), unlike `new URL()` (`::ffff:7f00:1`); the address check unmaps both.
+- `fetch()` decompressed bodies and `http.request` does not. The proxy asks for `Accept-Encoding: identity`, and if a host compresses anyway it passes the body on as it came, with `Content-Encoding` and the matching `Content-Length`, for the browser to decode.
+- The tests replace the resolver and the address check (`resolve` and `isBlockedAddress` options), so they map names such as `lan.test` to private addresses without real DNS. Checked by hand against real DNS: `127.0.0.1.nip.io` and `localtest.me` get 403, and `example.com` and Apple's test streams come through over HTTPS.
