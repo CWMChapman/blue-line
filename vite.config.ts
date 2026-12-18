@@ -4,8 +4,10 @@ import { createProxyHandler } from './server/proxy.ts';
 
 export default defineConfig({
   plugins: [
-    // A second, Babel-transpiled bundle with core-js polyfills, loaded only by
-    // browsers without ES module support: old TV engines.
+    // A second, Babel-transpiled bundle with core-js polyfills, loaded by engines
+    // that fail Vite's modern-browser check (it needs import.meta.resolve, Chrome
+    // 105). That includes Chromium 76 on 2021 Samsung TVs, which has ES modules
+    // but not the ES2020 syntax (?? and ?.) in the modern bundle.
     legacy({ targets: ['chrome >= 53'] }),
     {
       // Serves /proxy?url=... from the dev server, so dev needs one process.
