@@ -113,6 +113,10 @@ TIZEN_PROFILE=<profile> TV_TARGET=<serial> TIZEN_STUDIO=<Tizen Studio folder> np
 
 On a Samsung TV, keys other than the D-pad, OK and Back reach the app only once it registers them (`src/ui/tizen.ts`), so the app registers the media, Info and color keys at startup.
 
+## How it's built
+
+I set up the project and its rules, then had Claude Code write the first version of the app in one go, so I could see the whole thing working early. Since then every change has gone through a pull request that I review and merge, with CI running lint, unit tests and the build, and I test the app on a 2021 Samsung TV.
+
 ## Testing
 
 - **Unit tests** (Vitest): feed parsing on hand-written fixtures; playlist parsing; ABR decisions from scripted throughput and buffer sequences; buffer arithmetic; focus movement and key mapping. The transmuxer is tested on synthetic data built in `test/helpers/synth.ts`: TS packets, SPS bitstreams, ADTS frames and ID3 tags. No real media is in the repo.
