@@ -63,14 +63,15 @@ PES packets do not have to line up with frames, and real streams take advantage 
 
 ## The proxy
 
-Many podcast hosts don't allow cross-origin reads. `GET /proxy?url=<http(s) URL>` fetches the URL and streams it back, passing `Range` through, forwarding only media headers, and storing nothing. It refuses local and private addresses, including through redirects. The app tries each host directly first and only uses the proxy for hosts that refuse.
+Many podcast hosts don't allow cross-origin reads. `GET /proxy?url=<http(s) URL>` fetches the URL and streams it back, passing `Range` through, forwarding only media headers, and storing nothing. It refuses local and private addresses, including host names that resolve to them and redirects to them. The app tries each host directly first and only uses the proxy for hosts that refuse.
 
-The proxy runs inside the dev server, or standalone with `npm run proxy`. Standalone, it listens on this machine only (`127.0.0.1`) unless `HOST` says otherwise, and sends CORS headers so an app on another origin can use it; inside the dev server it is same-origin and sends none. A static production build has no proxy unless `VITE_PROXY_BASE` points at one. The demo feed and its streams need none.
+The proxy runs inside the dev server, or standalone with `npm run proxy`. Both listen on this machine only unless asked (`npm run dev:lan`, or `HOST` for the standalone proxy). Standalone, it sends CORS headers so an app on another origin can use it; inside the dev server it is same-origin and sends none. A static production build has no proxy unless `VITE_PROXY_BASE` points at one. The demo feed and its streams need none.
 
 ## Commands
 
 ```sh
-npm run dev        # dev server with the proxy
+npm run dev        # dev server with the proxy, on this machine only
+npm run dev:lan    # the same, also on the LAN (to open it from a TV or phone)
 npm test           # unit tests (Vitest)
 npm run test:e2e   # end-to-end in installed Chrome; streams Apple's test streams
 npm run build      # type-check, then modern and legacy bundles in dist/
@@ -126,7 +127,7 @@ I set up the project and its rules, then had Claude Code write the first version
 
 Out of scope: DRM/EME, live streams, DASH, subtitles, YouTube, accounts, any server storage.
 
-Known limits: HEVC and AC-3/E-AC-3 in TS segments are not transmuxed (fMP4 with those codecs plays where the browser supports them). Discontinuities are not handled. The proxy does not catch DNS names that resolve to private addresses, which is one reason it is meant for local use and not public hosting.
+Known limits: HEVC and AC-3/E-AC-3 in TS segments are not transmuxed (fMP4 with those codecs plays where the browser supports them). Discontinuities are not handled.
 
 ## Layout
 

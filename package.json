@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:lan": "vite --host",
     "build": "tsc --noEmit && vite build",
     "build:tv": "tsc --noEmit && vite build --base ./ --outDir dist-tv --emptyOutDir",
     "tv": "sh scripts/tv-deploy.sh",

@@ -1,5 +1,14 @@
+import type { LookupAddress } from 'node:dns';
 import { describe, expect, it } from 'vitest';
-import { parseTarget, pickRequestHeaders, pickResponseHeaders } from '../server/proxy-core.ts';
+import {
+  BlockedAddressError,
+  createCheckedLookup,
+  isBlockedAddress,
+  parseTarget,
+  pickRequestHeaders,
+  pickResponseHeaders,
+  type Resolve,
+} from '../server/proxy-core.ts';
 
 describe('parseTarget', () => {
   it('accepts http and https URLs', () => {
@@ -78,11 +87,89 @@ describe('parseTarget', () => {
   });
 });
 
+describe('isBlockedAddress', () => {
+  it.each([
+    '127.0.0.1',
+    '10.1.2.3',
+    '192.168.1.1',
+    '169.254.169.254',
+    '::1',
+    '::',
+    'fd00::1',
+    'fe80::1',
+    '::ffff:127.0.0.1', // how dns.lookup reports an IPv4-mapped address
+    '::ffff:7f00:1', // the same address in hex
+    '64:ff9b::7f00:1',
+  ])('blocks %s', (ip) => {
+    expect(isBlockedAddress(ip)).toBe(true);
+  });
+
+  it.each(['8.8.8.8', '2001:db8::1', '::ffff:8.8.8.8'])('allows %s', (ip) => {
+    expect(isBlockedAddress(ip)).toBe(false);
+  });
+});
+
+describe('createCheckedLookup', () => {
+  type Result = {
+    error: Error | null;
+    address: string | LookupAddress[];
+    family?: number | undefined;
+  };
+
+  function resolveTo(...addresses: string[]): Resolve {
+    return () =>
+      Promise.resolve(
+        addresses.map((address) => ({ address, family: address.includes(':') ? 6 : 4 })),
+      );
+  }
+
+  function lookup(resolve: Resolve, all: boolean): Promise<Result> {
+    return new Promise((done) => {
+      createCheckedLookup(resolve)('feed.example', { all }, (error, address, family) => {
+        done({ error, address, family });
+      });
+    });
+  }
+
+  it('passes on a public address, in the single and the all form', async () => {
+    const resolve = resolveTo('93.184.215.14', '2606:2800:21f:cb07:6820:80da:af6b:8b2c');
+    expect(await lookup(resolve, false)).toEqual({
+      error: null,
+      address: '93.184.215.14',
+      family: 4,
+    });
+    expect((await lookup(resolve, true)).address).toEqual([
+      { address: '93.184.215.14', family: 4 },
+      { address: '2606:2800:21f:cb07:6820:80da:af6b:8b2c', family: 6 },
+    ]);
+  });
+
+  it.each([
+    ['127.0.0.1'],
+    ['10.0.0.5'],
+    ['192.168.1.1'],
+    ['::1'],
+    ['::ffff:127.0.0.1'],
+    ['93.184.215.14', '10.0.0.5'], // one private address among public ones
+  ])('refuses a name that resolves to %s', async (...addresses) => {
+    for (const all of [false, true]) {
+      const { error } = await lookup(resolveTo(...addresses), all);
+      expect(error).toBeInstanceOf(BlockedAddressError);
+    }
+  });
+
+  it('passes on a resolver error', async () => {
+    const failure = Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' });
+    const { error } = await lookup(() => Promise.reject(failure), false);
+    expect(error).toBe(failure);
+  });
+});
+
 describe('pickRequestHeaders', () => {
-  it('forwards only Range (fetch adds accept-encoding itself)', () => {
+  it('forwards only Range, and asks for an uncompressed body', () => {
     expect(
       pickRequestHeaders({ range: 'bytes=0-99', cookie: 'secret=1', 'user-agent': 'x' }),
-    ).toEqual({ range: 'bytes=0-99' });
+    ).toEqual({ range: 'bytes=0-99', 'accept-encoding': 'identity' });
   });
 
   it('asks for an uncompressed body when there is no Range', () => {
@@ -97,14 +184,14 @@ describe('pickResponseHeaders', () => {
   };
 
   it('forwards only the media headers and adds CORS headers', () => {
-    const upstream = new Headers({
+    const upstream = {
       'content-type': 'video/mp2t',
       'content-length': '100',
       'content-range': 'bytes 0-99/1000',
       'accept-ranges': 'bytes',
-      'set-cookie': 'a=b',
+      'set-cookie': ['a=b'],
       'cache-control': 'max-age=60',
-    });
+    };
     expect(pickResponseHeaders(upstream)).toEqual({
       'content-type': 'video/mp2t',
       'content-length': '100',
@@ -115,20 +202,17 @@ describe('pickResponseHeaders', () => {
   });
 
   it('leaves the CORS headers out when asked', () => {
-    const upstream = new Headers({ 'content-type': 'video/mp2t' });
+    const upstream = { 'content-type': 'video/mp2t' };
     expect(pickResponseHeaders(upstream, false)).toEqual({ 'content-type': 'video/mp2t' });
   });
 
-  it('drops Content-Length when the body was compressed upstream', () => {
-    // fetch() decompresses the body, so the upstream length no longer matches.
-    const upstream = new Headers({
+  it('passes Content-Encoding through with the length of the encoded body', () => {
+    // The body is passed on as it came, so the browser decodes it.
+    const upstream = {
       'content-type': 'application/rss+xml',
       'content-length': '42',
       'content-encoding': 'gzip',
-    });
-    expect(pickResponseHeaders(upstream)).toEqual({
-      'content-type': 'application/rss+xml',
-      ...cors,
-    });
+    };
+    expect(pickResponseHeaders(upstream)).toEqual({ ...upstream, ...cors });
   });
 });

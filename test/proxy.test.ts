@@ -1,7 +1,13 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { parseTarget, type TargetResult } from '../server/proxy-core.ts';
+import {
+  isBlockedAddress,
+  parseTarget,
+  type Resolve,
+  type TargetResult,
+} from '../server/proxy-core.ts';
 import { createProxyHandler, type ProxyOptions } from '../server/proxy.ts';
 
 const BODY = Buffer.from('0123456789abcdefghij'); // 20 bytes
@@ -47,6 +53,19 @@ const routes: Record<string, Route> = {
     res.writeHead(302, { location: 'http://blocked.invalid/secret' });
     res.end();
   },
+  '/redirect-to-private-name': (_req, res) => {
+    res.writeHead(302, { location: `http://loopback.test:${upstreamPort()}/file` });
+    res.end();
+  },
+  '/gzip': (_req, res) => {
+    const gzipped = gzipSync(BODY);
+    res.writeHead(200, {
+      'content-type': 'application/rss+xml',
+      'content-encoding': 'gzip',
+      'content-length': String(gzipped.length),
+    });
+    res.end(gzipped);
+  },
   '/redirect-loop': (_req, res) => {
     res.writeHead(302, { location: '/redirect-loop' });
     res.end();
@@ -80,6 +99,29 @@ function testValidator(raw: string | null): TargetResult {
   return result;
 }
 
+// Names for the DNS tests. The test upstream runs on 127.0.0.1, so
+// testIsBlocked treats that one address as public; the others stay blocked.
+const names: Record<string, string[]> = {
+  'public.test': ['127.0.0.1'],
+  'loopback.test': ['127.0.0.2'],
+  'lan.test': ['192.168.1.1'],
+  'v6-loopback.test': ['::1'],
+  'mapped.test': ['::ffff:127.0.0.2'],
+  'mixed.test': ['127.0.0.1', '10.0.0.5'],
+};
+
+const fakeResolve: Resolve = (hostname) => {
+  const addresses = names[hostname];
+  if (!addresses) return Promise.reject(Object.assign(new Error(hostname), { code: 'ENOTFOUND' }));
+  return Promise.resolve(
+    addresses.map((address) => ({ address, family: address.includes(':') ? 6 : 4 })),
+  );
+};
+
+function testIsBlocked(ip: string): boolean {
+  return ip !== '127.0.0.1' && isBlockedAddress(ip);
+}
+
 let upstream: Server;
 let proxy: Server;
 let upstreamUrl: string;
@@ -92,6 +134,15 @@ async function startProxy(options: ProxyOptions): Promise<void> {
 
 function viaProxy(path: string): string {
   return `${proxyUrl}/proxy?url=${encodeURIComponent(upstreamUrl + path)}`;
+}
+
+function upstreamPort(): string {
+  return new URL(upstreamUrl).port;
+}
+
+function viaProxyAt(hostname: string, path: string): string {
+  const target = `http://${hostname}:${upstreamPort()}${path}`;
+  return `${proxyUrl}/proxy?url=${encodeURIComponent(target)}`;
 }
 
 beforeEach(async () => {
@@ -209,10 +260,56 @@ describe('proxy handler', () => {
     expect(preflight.headers.get('access-control-allow-headers')).toBeNull();
   });
 
+  it('passes a compressed body through with its encoding and length', async () => {
+    const res = await fetch(viaProxy('/gzip'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-encoding')).toBe('gzip');
+    expect(res.headers.get('content-length')).toBe(String(gzipSync(BODY).length));
+    expect(await res.text()).toBe(BODY.toString()); // fetch() decodes it
+  });
+
   it('answers a CORS preflight allowing Range', async () => {
     const res = await fetch(viaProxy('/file'), { method: 'OPTIONS' });
     expect(res.status).toBe(204);
     expect(res.headers.get('access-control-allow-origin')).toBe('*');
     expect(res.headers.get('access-control-allow-headers')?.toLowerCase()).toContain('range');
+  });
+});
+
+describe('proxy handler with DNS names', () => {
+  beforeEach(async () => {
+    await close(proxy);
+    await startProxy({ resolve: fakeResolve, isBlockedAddress: testIsBlocked, timeoutMs: 200 });
+  });
+
+  it('fetches through a name that resolves to a public address', async () => {
+    const res = await fetch(viaProxyAt('public.test', '/file'));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(BODY.toString());
+  });
+
+  it.each(['loopback.test', 'lan.test', 'v6-loopback.test', 'mapped.test', 'mixed.test'])(
+    'refuses %s, which resolves to a private address, with 403',
+    async (hostname) => {
+      const res = await fetch(viaProxyAt(hostname, '/file'));
+      expect(res.status).toBe(403);
+    },
+  );
+
+  it('refuses a redirect to a name that resolves to a private address with 403', async () => {
+    const res = await fetch(viaProxyAt('public.test', '/redirect-to-private-name'));
+    expect(res.status).toBe(403);
+  });
+
+  it('returns 502 when a name does not resolve', async () => {
+    const res = await fetch(viaProxyAt('missing.test', '/file'));
+    expect(res.status).toBe(502);
+  });
+
+  it('checks resolved addresses with the default check when none is given', async () => {
+    await close(proxy);
+    await startProxy({ resolve: fakeResolve });
+    const res = await fetch(viaProxyAt('public.test', '/file')); // 127.0.0.1
+    expect(res.status).toBe(403);
   });
 });

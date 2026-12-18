@@ -23,8 +23,8 @@ export default defineConfig({
     },
   ],
   server: {
-    // Listen on the LAN too, so other machines at home can open the dev server.
-    host: true,
+    // Loopback only by default: the proxy fetches whatever URL it is given.
+    // `npm run dev:lan` listens on the LAN too, for testing from a TV.
     // Vite refuses unknown hostnames (DNS-rebinding protection); allow the
     // Bonjour names of machines on the LAN (name.local).
     allowedHosts: ['.local'],
