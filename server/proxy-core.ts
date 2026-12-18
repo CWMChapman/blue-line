@@ -1,5 +1,6 @@
-import { BlockList, isIP } from 'node:net';
+import type { LookupAddress, LookupOptions } from 'node:dns';
 import type { IncomingHttpHeaders } from 'node:http';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
 
 export type TargetResult =
   { ok: true; url: URL } | { ok: false; status: 400 | 403; reason: string };
@@ -31,8 +32,13 @@ blocked.addSubnet('ff00::', 8, 'ipv6'); // multicast
 blocked.addSubnet('64:ff9b::', 96, 'ipv6'); // NAT64
 blocked.addSubnet('2002::', 16, 'ipv6'); // 6to4
 
-/** `::ffff:7f00:1` (how URL normalises `::ffff:127.0.0.1`) → `127.0.0.1`. */
+/**
+ * The IPv4 address inside an IPv4-mapped IPv6 address, in either form:
+ * `::ffff:7f00:1` (how URL normalises it) or `::ffff:127.0.0.1` (how dns.lookup reports it).
+ */
 function unmapIPv4(ipv6: string): string | null {
+  const dotted = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ipv6);
+  if (dotted) return dotted[1] ?? null;
   const match = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(ipv6);
   if (!match) return null;
   const hi = parseInt(match[1] ?? '', 16);
@@ -40,20 +46,66 @@ function unmapIPv4(ipv6: string): string | null {
   return [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff].join('.');
 }
 
+/** Whether an IP address is loopback, private or otherwise not public. */
+export function isBlockedAddress(ip: string): boolean {
+  const family = isIP(ip);
+  if (family === 4) return blocked.check(ip, 'ipv4');
+  if (family === 6) {
+    const mapped = unmapIPv4(ip);
+    return mapped ? blocked.check(mapped, 'ipv4') : blocked.check(ip, 'ipv6');
+  }
+  return false;
+}
+
 function isBlockedHost(hostname: string): boolean {
   // `localhost.` is the same host as `localhost`: a trailing dot only marks the name as absolute.
   const host = hostname.toLowerCase().replace(/\.+$/, '');
   if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  // A DNS name passes here; the addresses it resolves to are checked when connecting.
+  return isBlockedAddress(host.startsWith('[') ? host.slice(1, -1) : host);
+}
 
-  const bare = host.startsWith('[') ? host.slice(1, -1) : host;
-  const family = isIP(bare);
-  if (family === 4) return blocked.check(bare, 'ipv4');
-  if (family === 6) {
-    const mapped = unmapIPv4(bare);
-    return mapped ? blocked.check(mapped, 'ipv4') : blocked.check(bare, 'ipv6');
-  }
-  // A DNS name. It could still resolve to a private address; see NOTES.md.
-  return false;
+/** Raised when a name resolves to a blocked address, so the proxy can answer 403. */
+export class BlockedAddressError extends Error {
+  readonly code = 'EBLOCKEDADDRESS';
+}
+
+/** Resolves a name to all its addresses, as `dns.promises.lookup` with `all: true` does. */
+export type Resolve = (hostname: string, options: LookupOptions) => Promise<LookupAddress[]>;
+
+/**
+ * A `lookup` for `http.request` that refuses a name if any of its addresses is
+ * blocked. The socket connects to the addresses checked here, not to a second
+ * resolution, so a name cannot pass the check and then resolve somewhere else.
+ */
+export function createCheckedLookup(
+  resolve: Resolve,
+  isBlocked: (ip: string) => boolean = isBlockedAddress,
+): LookupFunction {
+  return (hostname, options, callback) => {
+    resolve(hostname, { family: options.family, hints: options.hints }).then(
+      (addresses) => {
+        const first = addresses[0];
+        if (!first) {
+          callback(
+            Object.assign(new Error(`No address for ${hostname}`), { code: 'ENOTFOUND' }),
+            '',
+          );
+        } else if (addresses.some(({ address }) => isBlocked(address))) {
+          callback(
+            new BlockedAddressError(`${hostname} resolves to a local or private address`),
+            '',
+          );
+        } else if (options.all) {
+          // Node asks for every address when it tries IPv4 and IPv6 in turn (autoSelectFamily).
+          callback(null, addresses);
+        } else {
+          callback(null, first.address, first.family);
+        }
+      },
+      (error: NodeJS.ErrnoException) => callback(error, ''),
+    );
+  };
 }
 
 /** Validates the `url` query parameter of a proxy request. */
