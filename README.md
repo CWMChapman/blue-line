@@ -9,7 +9,7 @@ npm install
 npm run dev          # http://localhost:5173, with the feed/media proxy at /proxy
 ```
 
-Open the **Blue Line demo** card to try three of Apple's public HLS test streams, each taking a different path through the player. The cards after it are MacStories video podcasts (AppStories, MacStories Unwind, NPC), which publish HLS video in `<podcast:alternateEnclosure>`, so no feed address has to be typed with a remote. Or enter any other feed. Press **I** during playback for the stats panel.
+Open the **Blue Line demo** card to try three of Apple's public HLS test streams, each taking a different path through the player. The cards after it are MacStories video podcasts (AppStories, MacStories Unwind, NPC), which publish HLS video in `<podcast:alternateEnclosure>`, so no feed address has to be typed with a remote. Or enter any other feed. Press **I** (▲ on a remote) during playback for the stats panel.
 
 ## What it does
 
@@ -18,7 +18,7 @@ Open the **Blue Line demo** card to try three of Apple's public HLS test streams
 - **Adaptive bitrate**: throughput estimated per segment, renditions switched down at once and up step by step.
 - **Everything else**: MP4 video and audio episodes play in the media element directly; Safari without MSE uses its native HLS.
 - **TV interface**: one focused item, arrow keys and remote key codes (Tizen, webOS), Back to return with focus restored, a 1920×1080 layout with a safe area, a live region announcing the focused episode, reduced-motion support, English and Danish (`?lang=da`).
-- **Old engines**: a legacy bundle (Babel + core-js + small DOM shims) for browsers without ES modules, around Chrome 53.
+- **Old engines**: a legacy bundle (Babel + core-js + small DOM shims, targeting Chrome 53) for engines that fail Vite's modern-browser check. Chromium 76 on a 2021 Samsung TV fails it, so the TV runs the legacy bundle.
 
 ## How it fits together
 
@@ -47,7 +47,7 @@ flowchart LR
 
 - **Startup**: parse the master playlist, drop renditions the browser cannot decode, pick the audio rendition, load the media playlists, then fetch the first segment of each stream _before_ creating SourceBuffers. With TS, the exact codecs are only known after transmuxing, and every SourceBuffer must exist before the first append. The earliest media timestamp becomes `timestampOffset`, so media time lines up with playlist time.
 - **The loop** (every 250 ms): keep 30 s buffered (judged by the furthest track, so a hole in one track cannot cause a runaway download), evict beyond a 20 s back buffer, jump small gaps, and call `endOfStream()` at the end.
-- **ABR** (`abr.ts`): two duration-weighted EWMAs of throughput (3 s and 9 s half-lives, bias-corrected), taking the lower. Switch down immediately, to the lowest rendition if the buffer is nearly empty. Switch up one step at a time, only with 10 s buffered and 8 s since the last switch.
+- **ABR** (`abr.ts`): two duration-weighted EWMAs of throughput (3 s and 9 s half-lives, bias-corrected), taking the lower: the same estimator design as hls.js and Shaka Player. Switch down immediately, to the lowest rendition if the buffer is nearly empty. Switch up one step at a time, only with 10 s buffered and 8 s since the last switch.
 - **Seeking**: abort in-flight requests, drop queued appends, flush the buffers if the target is not buffered, and resume from the segment at the new time.
 - **Errors**: `QuotaExceededError` evicts harder and retries; failed segments retry with backoff; fatal errors surface in the player.
 - **`BufferQueue`** serialises SourceBuffer operations, since a SourceBuffer accepts one at a time.

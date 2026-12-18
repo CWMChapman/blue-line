@@ -93,8 +93,8 @@ What was built in each milestone, what was hard, and what I learned.
 
 **Built**
 
-- A legacy bundle via `@vitejs/plugin-legacy` (target Chrome 53), plus shims for `append`, `replaceChildren` and `AbortController`, which core-js does not cover. Checked by force-loading the legacy bundle in Chrome. Not yet checked on a real old engine.
-- Bundle sizes: modern 56 KB (21 KB gzip); legacy 65 KB plus 125 KB of polyfills, loaded only by engines without ES modules.
+- A legacy bundle via `@vitejs/plugin-legacy` (target Chrome 53), plus shims for `append`, `replaceChildren` and `AbortController`, which core-js does not cover. Checked by force-loading the legacy bundle in Chrome. Not yet checked on a real old engine. (Later: it runs as an installed app on a 2021 Samsung TV, Chromium 76.)
+- Bundle sizes: modern 56 KB (21 KB gzip); legacy 65 KB plus 125 KB of polyfills, loaded by engines that fail Vite's modern-browser check. That check needs `import.meta.resolve` (Chrome 105), and the modern bundle uses ES2020 syntax such as `??` and `?.` (Chrome 80), so Chromium 76 gets the legacy bundle even though it has ES modules.
 - `BigInt` is avoided (64-bit MP4 fields are read as two 32-bit halves), since old engines lack it.
 
 **Profiling run**
