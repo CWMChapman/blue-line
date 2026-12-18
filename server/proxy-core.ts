@@ -131,34 +131,33 @@ export function parseTarget(raw: string | null): TargetResult {
   return { ok: true, url };
 }
 
-/**
- * Headers sent upstream: only Range, plus a request for an uncompressed body.
- * With Range, fetch() already adds `Accept-Encoding: identity` (Fetch spec),
- * so we only add it ourselves when there is no Range.
- */
+/** Headers sent upstream: only Range, plus a request for an uncompressed body. */
 export function pickRequestHeaders(incoming: IncomingHttpHeaders): Record<string, string> {
-  if (typeof incoming.range === 'string') return { range: incoming.range };
-  return { 'accept-encoding': 'identity' };
+  const headers: Record<string, string> = { 'accept-encoding': 'identity' };
+  if (typeof incoming.range === 'string') headers.range = incoming.range;
+  return headers;
 }
 
+// Content-Encoding goes through with the body as it came (in case a host
+// compresses despite being asked not to), so Content-Length still matches.
 const FORWARDED_RESPONSE_HEADERS = [
   'content-type',
   'content-length',
   'content-range',
   'accept-ranges',
+  'content-encoding',
 ] as const;
 
 /** Headers sent back to the browser: the ones a media player needs, plus CORS unless it is off. */
-export function pickResponseHeaders(upstream: Headers, cors = true): Record<string, string> {
+export function pickResponseHeaders(
+  upstream: IncomingHttpHeaders,
+  cors = true,
+): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const name of FORWARDED_RESPONSE_HEADERS) {
-    const value = upstream.get(name);
-    if (value !== null) headers[name] = value;
+    const value = upstream[name];
+    if (typeof value === 'string') headers[name] = value;
   }
-
-  // fetch() decompresses the body, so the upstream length would be wrong.
-  const encoding = upstream.get('content-encoding');
-  if (encoding && encoding !== 'identity') delete headers['content-length'];
 
   if (cors) {
     headers['access-control-allow-origin'] = '*';

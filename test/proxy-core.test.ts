@@ -166,10 +166,10 @@ describe('createCheckedLookup', () => {
 });
 
 describe('pickRequestHeaders', () => {
-  it('forwards only Range (fetch adds accept-encoding itself)', () => {
+  it('forwards only Range, and asks for an uncompressed body', () => {
     expect(
       pickRequestHeaders({ range: 'bytes=0-99', cookie: 'secret=1', 'user-agent': 'x' }),
-    ).toEqual({ range: 'bytes=0-99' });
+    ).toEqual({ range: 'bytes=0-99', 'accept-encoding': 'identity' });
   });
 
   it('asks for an uncompressed body when there is no Range', () => {
@@ -184,14 +184,14 @@ describe('pickResponseHeaders', () => {
   };
 
   it('forwards only the media headers and adds CORS headers', () => {
-    const upstream = new Headers({
+    const upstream = {
       'content-type': 'video/mp2t',
       'content-length': '100',
       'content-range': 'bytes 0-99/1000',
       'accept-ranges': 'bytes',
-      'set-cookie': 'a=b',
+      'set-cookie': ['a=b'],
       'cache-control': 'max-age=60',
-    });
+    };
     expect(pickResponseHeaders(upstream)).toEqual({
       'content-type': 'video/mp2t',
       'content-length': '100',
@@ -202,20 +202,17 @@ describe('pickResponseHeaders', () => {
   });
 
   it('leaves the CORS headers out when asked', () => {
-    const upstream = new Headers({ 'content-type': 'video/mp2t' });
+    const upstream = { 'content-type': 'video/mp2t' };
     expect(pickResponseHeaders(upstream, false)).toEqual({ 'content-type': 'video/mp2t' });
   });
 
-  it('drops Content-Length when the body was compressed upstream', () => {
-    // fetch() decompresses the body, so the upstream length no longer matches.
-    const upstream = new Headers({
+  it('passes Content-Encoding through with the length of the encoded body', () => {
+    // The body is passed on as it came, so the browser decodes it.
+    const upstream = {
       'content-type': 'application/rss+xml',
       'content-length': '42',
       'content-encoding': 'gzip',
-    });
-    expect(pickResponseHeaders(upstream)).toEqual({
-      'content-type': 'application/rss+xml',
-      ...cors,
-    });
+    };
+    expect(pickResponseHeaders(upstream)).toEqual({ ...upstream, ...cors });
   });
 });
