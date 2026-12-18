@@ -1,6 +1,6 @@
 # Notes
 
-What was built in each milestone, what was hard, and what I learned.
+What was built in each milestone and what was hard.
 
 ## M0: skeleton and proxy
 
