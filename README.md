@@ -11,11 +11,9 @@ npm run dev          # http://localhost:5173, with the feed/media proxy at /prox
 
 Open the **Blue Line demo** card to try three of Apple's public HLS test streams, each taking a different path through the player. The cards after it are MacStories video podcasts (AppStories, MacStories Unwind, NPC), which publish HLS video in `<podcast:alternateEnclosure>`, so no feed address has to be typed with a remote. Or enter any other feed. Press **I** during playback for the stats panel.
 
-## How this was built
+## How it's built
 
-The first version is a prototype. I set up the project skeleton, then had Claude Code build the whole player in one run (the commits from 15 and 16 December 2026), so I could see a working HLS player before building on it.
-
-Since then, every change has gone through a pull request that I review and merge, with CI running lint, unit tests and the build. That work made Blue Line an installed app on a 2021 Samsung TV (Tizen 6.0), driven by its remote and tested there, added unit tests for the player, and hardened the proxy. Claude Code has written most of the code so far; commits it co-wrote say so in a `Co-Authored-By` line. Subtitle support is next.
+I set up the project and its rules, then had Claude Code write the first version of the player in one go, so I could see the whole thing working early. Since then every change has gone through a pull request that I review and merge, with CI running lint, unit tests and the build, and I test it on a 2021 Samsung TV. Subtitle support is next.
 
 ## What it does
 
