@@ -125,7 +125,7 @@ I set up the project and its rules, then had Claude Code write the first version
 
 ## Limits
 
-Out of scope: DRM/EME, live streams, DASH, subtitles, YouTube, accounts, any server storage.
+Out of scope: DRM/EME, live streams, DASH, YouTube, accounts, any server storage.
 
 Known limits: HEVC and AC-3/E-AC-3 in TS segments are not transmuxed (fMP4 with those codecs plays where the browser supports them). Discontinuities are not handled.
 
