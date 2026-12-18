@@ -70,7 +70,8 @@ The proxy runs inside the dev server, or standalone with `npm run proxy`. Standa
 ## Commands
 
 ```sh
-npm run dev        # dev server with the proxy
+npm run dev        # dev server with the proxy, on this machine only
+npm run dev:lan    # the same, also on the LAN (to open it from a TV or phone)
 npm test           # unit tests (Vitest)
 npm run test:e2e   # end-to-end in installed Chrome; streams Apple's test streams
 npm run build      # type-check, then modern and legacy bundles in dist/
