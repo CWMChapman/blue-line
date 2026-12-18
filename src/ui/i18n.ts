@@ -2,7 +2,7 @@ export type Locale = 'en' | 'da';
 
 const en = {
   appName: 'Blue Line',
-  tagline: 'Podcasts, the way a TV would play them.',
+  tagline: 'An HLS video player for TVs.',
   feedLabel: 'Podcast feed address',
   feedPlaceholder: 'https://…/feed.xml',
   feedEditHint: 'Press OK to type an address.',
@@ -34,7 +34,7 @@ export type Strings = typeof en;
 
 const da: Strings = {
   appName: 'Blue Line',
-  tagline: 'Podcasts, som et tv ville afspille dem.',
+  tagline: 'En HLS-videoafspiller til tv.',
   feedLabel: 'Adresse på podcast-feed',
   feedPlaceholder: 'https://…/feed.xml',
   feedEditHint: 'Tryk OK for at skrive en adresse.',
