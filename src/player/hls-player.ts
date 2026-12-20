@@ -66,6 +66,8 @@ class Stream {
   playlist: MediaPlaylist;
   nextIndex = 0;
   loading: AbortController | null = null;
+  /** The segment the current load fetches, once chosen (after any quality switch). */
+  loadingIndex: number | null = null;
   ended = false;
   failures = 0;
   retryAt = 0;
@@ -500,6 +502,7 @@ export class HlsPlayer {
       if (stream === this.main) await this.adapt(stream);
       if (generation !== stream.generation) return;
       const index = stream.nextIndex;
+      stream.loadingIndex = index;
       const outputs = await this.fetchAndProcess(stream, index, controller.signal);
       if (generation !== stream.generation || this.destroyed) return;
       await this.appendOutputs(outputs);
@@ -516,7 +519,10 @@ export class HlsPlayer {
       }
       stream.retryAt = performance.now() + 1000 * stream.failures;
     } finally {
-      if (stream.loading === controller) stream.loading = null;
+      if (stream.loading === controller) {
+        stream.loading = null;
+        stream.loadingIndex = null;
+      }
     }
     if (!this.destroyed) this.tick();
   }
@@ -553,15 +559,26 @@ export class HlsPlayer {
     const flush = ![...this.queues.values()].every((q) => isBuffered(q.buffered(), time));
 
     for (const stream of this.streams) {
-      stream.generation++;
-      stream.loading?.abort();
-      stream.loading = null;
+      const ahead = flush ? 0 : this.aheadOf(stream, 'min');
+      const nextIndex = segmentIndexAt(stream.playlist.segments, time + ahead);
       stream.ended = false;
       stream.failures = 0;
       stream.retryAt = 0;
-      if (flush) stream.transmuxer.resetForDiscontinuity();
-      const ahead = flush ? 0 : this.aheadOf(stream, 'min');
-      stream.nextIndex = segmentIndexAt(stream.playlist.segments, time + ahead);
+      // Inside the buffer, a download of the segment that comes next is still
+      // needed: keep it. One still waiting on a quality switch's playlist has
+      // not chosen its segment yet and reads nextIndex when it does.
+      const keep =
+        !flush &&
+        stream.loading !== null &&
+        (stream.loadingIndex === null || stream.loadingIndex === nextIndex);
+      if (!keep) {
+        stream.generation++;
+        stream.loading?.abort();
+        stream.loading = null;
+        stream.loadingIndex = null;
+        if (flush) stream.transmuxer.resetForDiscontinuity();
+      }
+      stream.nextIndex = nextIndex;
     }
     if (flush) {
       for (const queue of this.queues.values()) {
