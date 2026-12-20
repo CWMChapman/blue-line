@@ -205,6 +205,25 @@ describe('HlsPlayer seeking', () => {
     expect(refetched).toEqual([]);
   });
 
+  it('still aborts the in-flight segment when the seek needs an earlier one first', async () => {
+    // One rendition, and a network as fast as it: each 4 s segment takes 4 s.
+    const h = setup({ renditions: [{ bandwidth: 1_500_000 }] }, 1_500_000);
+    await start(h);
+    await vi.advanceTimersByTimeAsync(10_000); // 0–8 s buffered, segment 2 loading
+    const buffer = h.source().sourceBuffers[0]!;
+    expect(buffer.ranges).toEqual([[0, 8]]);
+    buffer.ranges = [
+      [0, 4],
+      [6, 8],
+    ]; // a hole at 4–6 s
+    const before = h.network.requests.length;
+
+    h.video.currentTime = 1;
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(h.network.requests.slice(before)).toEqual([`${BASE}v0/1.m4s`]);
+  });
+
   it('reopens after endOfStream when seeking back into unbuffered media', async () => {
     const h = setup({ segmentCount: 20 });
     await start(h);
