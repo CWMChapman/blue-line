@@ -127,7 +127,8 @@ The heap is flat, nothing leaks, and the buffer stays a window of about 20 s beh
 **Found while testing**
 
 - After `endOfStream()`, every eviction `remove()` reopens the MediaSource (as the MSE spec says), and the next tick calls `endOfStream()` again. Harmless, but it means `ended` toggles while the last 30 s play. A fix would stop evicting once the stream has ended, or only re-end when something new was appended.
-- Two behaviours worth a fix, not yet changed: a quality switch that is waiting for its playlist can overlap a seek, so two loads can briefly run for the main stream; and a gap jump is a seek, so it aborts the in-flight segment download and fetches it again.
+- A quality switch that is waiting for its playlist can overlap a seek, so two loads can briefly run for the main stream. Worth a fix, not yet changed.
+- A gap jump is a seek, and seeks aborted the in-flight segment download and fetched it again. Fixed later: see "Seeks inside the buffer".
 
 ## Proxy: DNS names
 
@@ -143,3 +144,14 @@ The heap is flat, nothing leaks, and the buffer stays a window of about 20 s beh
 - `dns.lookup` reports IPv4-mapped addresses dotted (`::ffff:127.0.0.1`), unlike `new URL()` (`::ffff:7f00:1`); the address check unmaps both.
 - `fetch()` decompressed bodies and `http.request` does not. The proxy asks for `Accept-Encoding: identity`, and if a host compresses anyway it passes the body on as it came, with `Content-Encoding` and the matching `Content-Length`, for the browser to decode.
 - The tests replace the resolver and the address check (`resolve` and `isBlockedAddress` options), so they map names such as `lan.test` to private addresses without real DNS. Checked by hand against real DNS: `127.0.0.1.nip.io` and `localtest.me` get 403, and `example.com` and Apple's test streams come through over HTTPS.
+
+## Seeks inside the buffer
+
+**Fixed**
+
+- Every seek aborted each stream's download and then chose the next segment again. When the target was already buffered, that was usually the segment being downloaded, so gap jumps and short seeks inside the buffer fetched it twice, and ABR got a cut-short sample. Each stream now records which segment its load is fetching, and a seek inside the buffer keeps a load of the segment that comes next.
+
+**Tricky bits**
+
+- "Inside the buffer" is not enough to keep the load: a seek back to just before a hole in the buffer needs the segment that fills the hole first, so that case still aborts. A test pins it down.
+- A load can still be waiting on a quality switch's playlist and not have chosen its segment yet. It is kept and only given the new `nextIndex`, which it reads once the playlist arrives.
